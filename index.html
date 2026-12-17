@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>사랑우체국 전보 수신기</title>
+<meta name="claude:search" content="A vintage telegraph receiver game page for a church retreat escape game. Each post-office department taps a big brass telegraph key 2500 times to receive a clue telegram, then picks a house number and types the resident's name to deliver and read a love letter. Dark wood and brass look, like an old telegraph office.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@500;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#2b1d14;--wood:#3d2a1d;--brass:#d9a441;--paper:#f2e6cc;--ink:#3a2618;--red:#b8342b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--paper);font:16px/1.5 "Noto Sans KR",sans-serif;min-height:100dvh;overflow-x:clip}
+h1,h2{font-family:"Gowun Batang",serif;margin:0;line-height:1.1}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+button,input{font:inherit}button{cursor:pointer}
+section{display:none}
+.top{text-align:center;padding:8px 0 18px;border-bottom:2px solid var(--brass);margin-bottom:18px}
+.top h1{font-size:34px;color:var(--brass)}.top p{margin:6px 0 0;opacity:.85;font-size:15px}
+.btn{min-height:52px;border:2px solid var(--brass);background:var(--wood);color:var(--paper);border-radius:10px;font-size:18px;font-weight:800;width:100%}
+.btn:focus-visible,.key:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.back{background:none;border:0;color:var(--paper);opacity:.55;margin-top:18px;text-decoration:underline;min-height:44px;width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}</style>
+<section id="pick">
+<div class="top"><h1>전보 수신기</h1><p>우리 부서를 고르세요.</p></div>
+<div class="grid" id="deps"></div>
+</section>
+<style>
+#tap{text-align:center}
+.meter{font-family:"Gowun Batang",serif;font-size:64px;color:var(--brass);line-height:1}
+.meter small{font-size:22px;opacity:.7}
+.bar{height:16px;background:#1c130d;border:2px solid var(--brass);border-radius:9px;overflow:hidden;margin:12px 0 18px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brass),#f3d27a)}
+.key{width:min(78vw,300px);aspect-ratio:1;border-radius:50%;border:10px solid #8a6424;background:radial-gradient(circle at 35% 30%,#f6d98a,#c8902e 55%,#7c561b);box-shadow:0 14px 0 #1a110b,0 18px 30px #0009;color:var(--ink);font:800 26px "Noto Sans KR";margin:6px auto 0;display:block;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform .04s}
+.key.down{transform:translateY(10px);box-shadow:0 4px 0 #1a110b,0 6px 12px #0009}
+.dots{font-family:monospace;letter-spacing:3px;color:var(--brass);height:22px;margin-top:22px;overflow:hidden;opacity:.8}
+</style>
+<section id="tap">
+<div class="top"><h1 id="dname"></h1><p>전신 열쇠를 2500번 두드리면 전보가 도착합니다. 여럿이 돌아가며 눌러도 됩니다.</p></div>
+<div class="meter"><span id="cnt">0</span><small> / 2500</small></div>
+<div class="bar"><i id="fill"></i></div>
+<button class="key" id="key" aria-label="전신 열쇠 누르기">두드려!</button>
+<div class="dots" id="dots"></div>
+</section>
+<style>
+.tele,.letter{background:var(--paper);color:var(--ink);border-radius:6px;padding:22px 20px 26px;box-shadow:0 10px 30px #000a;position:relative}
+.tele h2{font-size:26px;color:var(--red);border-bottom:2px solid var(--ink);padding-bottom:8px;margin-bottom:12px}
+.meta{font-size:13px;display:flex;justify-content:space-between;opacity:.8;margin-bottom:14px;gap:8px}
+.tele .msg{font:700 25px/1.45 "Gowun Batang",serif;padding:10px 0}
+.foot{font-size:14px;border-top:1px dashed var(--ink);padding-top:10px;margin-top:10px}
+.stamp{position:absolute;right:16px;top:14px;border:3px solid var(--red);color:var(--red);border-radius:50%;width:74px;height:74px;display:grid;place-items:center;font-weight:800;transform:rotate(-14deg);font-size:13px;text-align:center;line-height:1.1}
+.go{margin-top:18px}
+</style>
+<section id="done">
+<div class="tele"><div class="stamp">사랑<br>우체국</div>
+<h2>전보</h2>
+<div class="meta"><span id="to"></span><span>단서 5</span></div>
+<div class="msg" id="msg"></div>
+<div class="foot">두뇌1반에게 보여 주세요. 수신인의 집과 이름을 찾았다면 아래에서 편지를 배달하세요.</div></div>
+<button class="btn go" id="goDeliver">편지 배달하러 가기</button>
+</section>
+<style>
+.houses{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:8px 0 18px}
+.house{min-height:58px;border:2px solid var(--brass);background:var(--wood);color:var(--paper);border-radius:8px 8px 4px 4px;font:800 18px "Noto Sans KR";clip-path:polygon(50% 0,100% 28%,100% 100%,0 100%,0 28%);padding-top:12px}
+.house[aria-pressed=true]{background:var(--brass);color:var(--ink)}
+label{display:block;font-weight:800;margin-bottom:6px}
+#who{width:100%;min-height:52px;border-radius:10px;border:2px solid var(--brass);background:#1c130d;color:var(--paper);padding:0 14px;font-size:18px;margin-bottom:12px}
+.err{min-height:24px;color:#ff9b8f;text-align:center;margin-top:10px}
+</style>
+<section id="deliver">
+<div class="top"><h1>편지 배달</h1><p>수신인의 집을 고르고, 그 집에 사는 사람의 이름을 적으세요.</p></div>
+<label>번지</label>
+<div class="houses" id="houses"></div>
+<label for="who">받는 사람 이름</label>
+<input id="who" autocomplete="off" placeholder="예: 홍길동">
+<button class="btn" id="send">편지 전하기</button>
+<div class="err" id="err" role="status"></div>
+<button class="back" id="toTele">전보 다시 보기</button>
+</section>
+<style>
+.letter{padding:28px 22px 26px;background:repeating-linear-gradient(var(--paper) 0 31px,#e3d3b0 31px 32px)}
+.letter .meta{font-size:13px}
+.letter .body{font:400 19px/32px "Gowun Batang",serif;white-space:pre-line}
+.letter .sign{font:700 20px "Gowun Batang",serif;text-align:right;margin-top:16px}
+.post{position:absolute;right:18px;bottom:62px;width:96px;height:96px;border:3px double var(--red);border-radius:50%;display:grid;place-items:center;transform:rotate(12deg);color:var(--red);opacity:.85}.post span{font:700 22px "Noto Sans KR",sans-serif;letter-spacing:-1px}.letter{padding-bottom:120px}
+.ps{margin-top:22px;text-align:center;font:700 18px/1.5 "Gowun Batang",serif;color:var(--brass)}
+.hq{margin-top:14px;text-align:center;font-size:14px;opacity:.8}
+</style>
+<section id="read">
+<div class="letter"><div class="stamp">배달<br>완료</div><div class="post"><span id="pmark"></span></div>
+<div class="meta"><span id="route"></span></div>
+<div class="body" id="lbody"></div>
+<div class="sign">— 창립자</div></div>
+<p class="ps">이 편지는 오늘,<br>이 편지를 읽는 당신에게도 도착했습니다.</p>
+<p class="hq">이 화면을 본부에 보여 주면 다음 업무를 받습니다.</p>
+<button class="back" id="toDeliver">다른 집 다시 고르기</button>
+</section>
+</main>
+<script>
+{
+const D=[["분류과", "64uk7YGsIOuLpOuztDQg64qU7IiY7KeA67KIIDrsp5Eg7J2Y7J247Iug7IiY"], ["소포과", "64uk7J6RIOuLpOuztDgg66m07ZWY642UIOulvOyImCDrrLjssL0g7JmA7IiY7KeA67KIIDrsp5Eg7J2Y7J247Iug7IiY"], ["등기과", "64uk7IiY7KedIOuKlOyImOyngOuyiCA67KeRIOydmOyduOyLoOyImA=="], ["전보과", "64uk7J6RIOuLpOuztDgg64qU7IiY7KeA67KIIDrsp5Eg7J2Y7J247Iug7IiY"], ["국제우편과", "64uk7YGsIOuLpOuztDQg64qU7IiY7KeA67KIIDrsp5Eg7J2Y7J247Iug7IiY"], ["우표과", "64uk7J6IIOyXkOydtOyCrCDsp5Eg67aV7KeAIOuhney0iCDqs7zsp5Eg67aV7KeAIOqwleu5qCDsnYDsp5Eg7J2Y7J247Iug7IiY"], ["사서함과", "64uk7KCBIOuLpOuztOqwnDQg7J2066y47LC9IDrsp5Eg7J2Y7J247Iug7IiY"], ["집배과", "64uk7J6IIOyXkOydtOyCrCDsp5Eg67aV7KeAIOuekeuFuCDqs7zsp5Eg67aV7KeAIOqwleu5qCDsnYDsp5Eg7J2Y7J247Iug7IiY"], ["반송과", "64uk7IiY7KedIOuKlOyImOyngOuyiCA67KeRIOydmOyduOyLoOyImA=="], ["특급우편과", "64uk7YGsIOuLpOuztDUg64qU7IiY7KeA67KIIDrsp5Eg7J2Y7J247Iug7IiY"]], LT=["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"];
+const IDS='abcdefghij',GOAL=2500,PM=['☁⑩♠','■⑦♥','☀⑩','●⑥●','●⑩','♣⑩','■⑤⑦♣','♠②⑦','♣③','▲⑩'];
+const $=i=>document.getElementById(i);
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const dec=s=>new TextDecoder().decode(b64(s)).split('').reverse().join('');
+const open=(h,name)=>{const key=h+'|'+name,b=b64(LT[st.d]),k=new TextEncoder().encode(key);const t=new TextDecoder().decode(b.map((x,i)=>x^k[i%k.length]));const p='OK|'+key+'|';return t.startsWith(p)?t.slice(p.length):null};
+let st={d:-1,n:{},read:null};
+try{const s=JSON.parse(localStorage.getItem('telegraph2')||'null');if(s)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('telegraph2',JSON.stringify(st))}catch(e){}};
+const show=v=>{for(const s of['pick','tap','done','deliver','read'])$(s).style.display=s===v?'block':'none';scrollTo(0,0)};
+const TOK=["485z7", "dcvnd", "65h4j", "qj7dy", "hx7kp", "hwup5", "3djyg", "qm3rr", "fcstd", "s5nta"];const fromHash=()=>TOK.indexOf(location.hash.slice(1));
+const locked=fromHash()>=0;
+
+$('deps').innerHTML=D.map((d,i)=>'<button class="btn" data-i="'+i+'">'+d[0]+'</button>').join('');
+$('houses').innerHTML=Array.from({length:10},(_,i)=>'<button class="house" aria-pressed="false" data-h="'+(i+1)+'">'+(i+1)+'</button>').join('');
+const n=()=>st.n[st.d]||0;
+const draw=()=>{const v=n();$('cnt').textContent=v;$('fill').style.width=(v/25)+'%';$('dots').textContent=Array.from({length:24},(_,k)=>(v+k)%3?'·':'−').join('')};
+const tele=()=>{$('to').textContent='수신: '+D[st.d][0];$('msg').textContent=dec(D[st.d][1]);show('done')};
+const letter=()=>{const r=st.read;r.text=open(r.h,r.name);if(!r.text){st.read=null;save();return show('deliver')}$('route').textContent=D[st.d][0]+' → '+r.h+'번지 '+r.name;$('lbody').textContent=r.text;$('pmark').textContent=PM.at(r.h-1);show('read')};
+const route=()=>{
+  if(st.d<0)return show('pick');
+  $('dname').textContent=D[st.d][0];
+  if(st.read&&st.read.d===st.d)return letter();
+  if(n()>=GOAL)return tele();
+  draw();show('tap');
+};
+const h0=fromHash();if(h0>=0&&h0!==st.d){st.d=h0;st.read=null;save()}
+$('deps').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;st.d=+b.dataset.i;st.read=null;save();route()});
+const press=e=>{e.preventDefault();if(n()>=GOAL)return;st.n[st.d]=n()+1;const k=$('key');k.classList.add('down');setTimeout(()=>k.classList.remove('down'),60);draw();
+  if(n()>=GOAL){save();setTimeout(tele,400)}else if(n()%10===0)save()};
+$('key').addEventListener('pointerdown',press);
+$('key').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')press(e)});
+if(location.hash==='#reset'){try{localStorage.removeItem('telegraph2')}catch(e){}st={d:-1,n:{},read:null}}
+$('goDeliver').addEventListener('click',()=>{$('err').textContent='';show('deliver')});
+$('toTele').addEventListener('click',tele);
+$('toDeliver').addEventListener('click',()=>{st.read=null;save();show('deliver')});
+let house=0,wait=0,fails=0;
+$('houses').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;house=+b.dataset.h;document.querySelectorAll('.house').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('send').addEventListener('click',()=>{
+  let name=$('who').value.replace(/\s/g,'').replace(/님$/,'');const AL={'사도바울':'바울','사도요한':'요한','사울':'바울','바디메오':'바디매오','삭게오':'삭개오','니고대모':'니고데모','막달라마리아':'마리아','시몬':'베드로','시몬베드로':'베드로','디두모':'도마'};name=AL[name]||name;
+  if(Date.now()<wait){$('err').textContent='우체부가 돌아오는 중입니다. '+Math.ceil((wait-Date.now())/1000)+'초 뒤에 다시';return}
+  if(!house){$('err').textContent='번지를 먼저 고르세요';return}
+  if(!name){$('err').textContent='받는 사람 이름을 적으세요';return}
+  const t=open(house,name);
+  if(!t){fails++;const sec=10*fails;wait=Date.now()+sec*1000;$('err').textContent='이 번지와 이름으로는 우리 부서의 편지를 배달할 수 없습니다. '+sec+'초 뒤에 다시 시도하세요';return}
+  st.read={d:st.d,h:house,name};save();letter();
+});
+addEventListener('hashchange',()=>location.reload());
+route();
+}
+</script></body></html>
