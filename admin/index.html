@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>사랑우체국 본부</title>
+<style>
+:root{color-scheme:dark;--bg:#1f1510;--card:#f6ecd8;--ink:#2b1d14;--brass:#d6a64f;--red:#b8574a;--blue:#4f6c8e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--card);font:15px/1.4 "Noto Sans KR","Apple SD Gothic Neo",sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0 0 12px;color:var(--brass)}
+button,input{font:inherit}
+button{min-height:44px;border:0;border-radius:10px;padding:0 14px;font-weight:800;background:#e9dcc2;color:var(--ink);cursor:pointer}
+button.p{background:var(--blue);color:#fff}
+button.warn{background:#f3c9c2}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--brass);background:#120c08;color:var(--card);padding:0 12px}
+[hidden]{display:none!important}
+#bar{background:var(--red);color:#fff;padding:8px 12px;border-radius:8px;margin-bottom:12px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.c{background:var(--card);color:var(--ink);border-radius:12px;padding:12px}
+.c.lk{outline:3px solid var(--red)}
+.c h2{margin:0;font-size:18px;display:flex;justify-content:space-between}
+.stg{display:flex;align-items:center;gap:6px;margin:8px 0}
+.stg b{flex:1;text-align:center}
+.info{font-size:14px;display:flex;flex-wrap:wrap;gap:2px 12px}
+.seen{font-size:13px;color:#6b5a48;margin-top:4px}
+.seen.old{color:#a89a8a}
+.un{width:100%;margin-top:8px}
+.c.lk .un{background:var(--red);color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.row>*{flex:1 1 140px}
+#err{color:#ff9b8f;min-height:22px;margin-top:10px}
+</style></head><body><main>
+<h1>사랑우체국 본부</h1>
+<div id="bar" hidden>서버 연결 끊김 · 다시 시도 중</div>
+<section id="login"><input id="pass" type="password" placeholder="본부 암호" autocomplete="current-password"><button class="p" id="go" style="width:100%;margin-top:10px">열기</button></section>
+<section id="app" hidden>
+<div class="grid" id="cards"></div>
+<div class="row"><input id="msg" placeholder="공지 (예: 5분 남았습니다)"><button class="p" id="send">공지 띄우기</button></div>
+<div class="row"><button id="finOn">엔딩 화면</button><button id="finOff">엔딩 닫기</button><button class="warn" id="reset">전체 초기화</button></div>
+<div class="row" id="confirm" hidden><b style="flex-basis:100%">정말 모든 기록을 지울까요? 되돌릴 수 없습니다.</b><button class="warn" id="yes">네, 초기화</button><button id="no">취소</button></div>
+</section>
+<div id="err" role="status"></div>
+</main>
+<script>
+{
+const API=(location.hostname==='localhost'&&new URLSearchParams(location.search).get('api'))||'https://love-letter-api.createmoa.workers.dev';
+const N=['분류과','소포과','등기과','전보과','국제우편과','우표과','사서함과','집배과','반송과','특급우편과'];
+const STAT=['접수','분류 완료','수신인 확인','배달 완료'],GOAL=2500,MAXF=3;
+const $=i=>document.getElementById(i);
+let pass='';try{pass=sessionStorage.getItem('lpAdmin')||''}catch(e){}
+const call=(path,body)=>fetch(API+path,{method:body?'POST':'GET',
+  headers:Object.assign({Authorization:'Bearer '+encodeURIComponent(pass)},body?{'Content-Type':'application/json'}:{}),
+  body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});
+const ago=(t,now)=>{if(!t)return'기록 없음';const s=Math.max(0,Math.round((now-t)/1000));return s<60?s+'초 전':Math.floor(s/60)+'분 전'};
+function logout(m){pass='';try{sessionStorage.removeItem('lpAdmin')}catch(e){}$('app').hidden=true;$('login').hidden=false;$('bar').hidden=true;$('err').textContent=m||''}
+function draw(S){$('cards').innerHTML=S.deps.map((d,i)=>{const lk=d.fails>=MAXF;return '<div class="c'+(lk?' lk':'')+'"><h2><span>'+N[i]+'</span><span>'+(lk?'🔒 잠김':'')+'</span></h2>'
+  +'<div class="stg"><button data-a="stage" data-i="'+i+'" data-v="'+(d.stage-1)+'" aria-label="이전 단계">◀</button><b>'+d.stage+' · '+STAT[d.stage]+'</b><button class="p" data-a="stage" data-i="'+i+'" data-v="'+(d.stage+1)+'">다음 ▶</button></div>'
+  +'<div class="info"><span>두드림 '+d.taps+' / '+GOAL+'</span><span>'+(d.tele?'✉ 전보 도착':'✉ 전보 전')+'</span><span>실패 '+d.fails+'/'+MAXF+'</span>'+(d.delivered?'<span>편지 배달됨</span>':'')+'</div>'
+  +'<div class="seen'+(!d.lastSeen||S.now-d.lastSeen>120000?' old':'')+'">마지막 연락 '+ago(d.lastSeen,S.now)+'</div>'
+  +'<button class="un" data-a="unlock" data-i="'+i+'">잠금 풀기</button></div>'}).join('')}
+async function refresh(){if(!pass)return;try{const r=await call('/admin/state');if(r.status===401)return logout('번호가 다릅니다');if(!r.ok)throw 0;
+  const S=await r.json();try{sessionStorage.setItem('lpAdmin',pass)}catch(e){}$('bar').hidden=true;$('login').hidden=true;$('app').hidden=false;draw(S)}
+  catch(e){if(!$('app').hidden)$('bar').hidden=false;else $('err').textContent='서버에 연결할 수 없습니다'}}
+async function act(body){$('err').textContent='';try{const r=await call('/admin/action',body);if(r.status===401)return logout('번호가 다릅니다');if(!r.ok)throw 0;await refresh();return true}
+  catch(e){$('err').textContent='실패했습니다. 연결을 확인하고 다시 눌러 주세요.'}}
+$('go').onclick=()=>{pass=$('pass').value;$('pass').value='';$('err').textContent='';refresh()};
+$('pass').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
+$('cards').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const d=+b.dataset.i;act(b.dataset.a==='stage'?{type:'stage',d,v:+b.dataset.v}:{type:'unlock',d})});
+$('send').onclick=()=>{const m=$('msg').value.trim();if(!m)return;act({type:'notice',msg:m}).then(ok=>{if(ok)$('msg').value=''})};
+$('finOn').onclick=()=>act({type:'fin',on:true});
+$('finOff').onclick=()=>act({type:'fin',on:false});
+$('reset').onclick=()=>{$('confirm').hidden=false};
+$('no').onclick=()=>{$('confirm').hidden=true};
+$('yes').onclick=()=>{$('confirm').hidden=true;act({type:'reset'})};
+refresh();setInterval(refresh,3000);
+}
+</script></body></html>
