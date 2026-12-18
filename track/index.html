@@ -13,7 +13,8 @@ header{display:flex;align-items:baseline;justify-content:space-between}
 h1{margin:0;font-size:3.6vh;letter-spacing:.04em}
 h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;margin-bottom:.4vh}
 #clock{font:700 4.2vh "Courier New",monospace;color:var(--brass)}
-.village{position:relative;background:linear-gradient(#2a1e16,#24190f);border:2px solid #4a3626;border-radius:14px;padding:1.6vh 1vw 1vh}
+.village{position:relative;background:linear-gradient(#2a1e16,#24190f);border:2px solid #4a3626;border-radius:14px;padding:1.2vh 1vw 1vh}
+#van{transition:transform 1.2s ease}
 .houses{display:grid;grid-template-columns:repeat(10,1fr);gap:.8vw;align-items:end}
 .h{text-align:center}
 .h svg{width:100%;height:13vh;display:block}
@@ -56,7 +57,13 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 <body>
 <div class="wrap">
 <header><h1><small>LOVE POST OFFICE · TRACKING</small>사랑우체국 배송 조회판</h1><div id="clock">--:--</div></header>
-<section class="village"><div class="houses" id="houses"></div><div class="road"></div></section>
+<section class="village"><svg id="scene" viewBox="0 0 1000 150" preserveAspectRatio="xMidYMid meet" style="width:100%;height:16vh;display:block">
+<rect x="0" y="112" width="1000" height="22" rx="6" fill="#6d655c"/><line x1="20" y1="123" x2="980" y2="123" stroke="#d8cfa8" stroke-width="3" stroke-dasharray="26 18"/>
+<g transform="translate(18,30)"><rect x="0" y="30" width="120" height="78" fill="#d9c3a0" stroke="#1c120c" stroke-width="3"/><polygon points="-8,32 60,0 128,32" fill="#b8574a" stroke="#1c120c" stroke-width="3"/><rect x="22" y="44" width="76" height="18" fill="#f6ecd8" stroke="#1c120c" stroke-width="2"/><text x="60" y="58" text-anchor="middle" font-size="12" font-weight="800" fill="#2b1d14">사랑우체국</text><rect x="48" y="74" width="24" height="34" fill="#6b4630"/></g>
+<g id="vill" transform="translate(830,36)"><polygon points="0,40 30,12 60,40" fill="#8b5a3c" stroke="#1c120c" stroke-width="3"/><rect x="6" y="38" width="48" height="38" fill="#d9c3a0" stroke="#1c120c" stroke-width="3"/><rect class="vw" x="16" y="48" width="12" height="11" fill="#4b5b6b"/><rect class="vw" x="33" y="48" width="12" height="11" fill="#4b5b6b"/>
+<polygon points="66,46 100,16 134,46" fill="#4f6c8e" stroke="#1c120c" stroke-width="3"/><rect x="72" y="44" width="56" height="32" fill="#e8dcc0" stroke="#1c120c" stroke-width="3"/><rect class="vw" x="84" y="52" width="12" height="11" fill="#4b5b6b"/><rect class="vw" x="104" y="52" width="12" height="11" fill="#4b5b6b"/><text x="67" y="4" text-anchor="middle" font-size="14" font-weight="700" fill="#c9b48f">카리스 마을</text></g>
+<g id="van"><rect x="0" y="70" width="70" height="40" rx="6" fill="#b8574a" stroke="#1c120c" stroke-width="3"/><rect x="70" y="80" width="28" height="30" rx="5" fill="#d6a64f" stroke="#1c120c" stroke-width="3"/><rect x="76" y="85" width="16" height="11" fill="#f6ecd8"/><circle cx="18" cy="112" r="9" fill="#2b1d14"/><circle cx="80" cy="112" r="9" fill="#2b1d14"/><text x="35" y="96" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">LOVE</text></g>
+</svg><div id="prog" style="text-align:center;font-weight:800;font-size:2.4vh;color:#c9b48f;margin-top:.6vh"></div></section>
 <section class="board" id="board"></section>
 <section class="ticker"><b>본부 공지</b><span id="notice">모든 소포가 접수되었습니다. 배송을 시작하세요.</span></section>
 </div>
@@ -75,8 +82,8 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 </div></div>
 <script>
 {
-const D=[['A','분류과',7],['B','소포과',3],['C','등기과',10],['D','전보과',1],['E','국제우편과',5],['F','우표과',9],['G','사서함과',2],['H','집배과',6],['I','반송과',4],['J','특급우편과',8]];
-const TN=['LP-07-A31','LP-03-B58','LP-10-C14','LP-01-D77','LP-05-E42','LP-09-F26','LP-02-G63','LP-06-H85','LP-04-I19','LP-08-J50'];
+const D=[['A','분류과'],['B','소포과'],['C','등기과'],['D','전보과'],['E','국제우편과'],['F','우표과'],['G','사서함과'],['H','집배과'],['I','반송과'],['J','특급우편과']];
+const TN=['LP-A31','LP-B58','LP-C14','LP-D77','LP-E42','LP-F26','LP-G63','LP-H85','LP-I19','LP-J50'];
 const STAT=['접수','분류 완료','수신인 확인','배달 완료'];
 const PIN='1229';
 const NOTICES=[ // [stage, how many departments at or past it, message]
@@ -92,14 +99,15 @@ const load=()=>{try{const v=JSON.parse(localStorage.getItem('track1')||'null');i
 const bc=('BroadcastChannel' in window)?new BroadcastChannel('track1'):null;
 const save=()=>{try{localStorage.setItem('track1',JSON.stringify(S))}catch(e){}if(bc)bc.postMessage('u')};
 const hm=d=>d?new Date(d).toTimeString().slice(0,5):'';
-const houseSVG=h=>`<svg viewBox="0 0 100 100"><polygon class="roof" points="8,46 50,10 92,46" fill="#8b5a3c" stroke="#1c120c" stroke-width="3"/><rect class="body" x="16" y="44" width="68" height="50" fill="#d9c3a0" stroke="#1c120c" stroke-width="3"/><rect class="win" x="24" y="52" width="18" height="16" fill="#4b5b6b"/><rect class="win" x="58" y="52" width="18" height="16" fill="#4b5b6b"/><rect x="43" y="70" width="14" height="24" fill="#6b4630"/></svg>`;
-$('houses').innerHTML=Array.from({length:10},(_,i)=>`<div class="h" id="h${i+1}">${houseSVG(i+1)}<div class="num">${i+1}번지</div></div>`).join('');
+const _unused=h=>`<svg viewBox="0 0 100 100"><polygon class="roof" points="8,46 50,10 92,46" fill="#8b5a3c" stroke="#1c120c" stroke-width="3"/><rect class="body" x="16" y="44" width="68" height="50" fill="#d9c3a0" stroke="#1c120c" stroke-width="3"/><rect class="win" x="24" y="52" width="18" height="16" fill="#4b5b6b"/><rect class="win" x="58" y="52" width="18" height="16" fill="#4b5b6b"/><rect x="43" y="70" width="14" height="24" fill="#6b4630"/></svg>`;
 let prev=null;
 function draw(){
   $('board').innerHTML=D.map(([k,n],i)=>{const s=S.st[i];return `<div class="card${prev&&prev[i]!==s?' flash':''}"><div><div class="dn">${n}</div><div class="tn">운송장 ${TN[i]}</div></div><div><div class="steps">${[1,2,3,4].map(j=>`<div class="st${j-1<=s?' on':''}${j===4&&s===3?' last':''}"></div>`).join('')}</div><div class="stat${s===3?' fin':''}">${STAT[s]}</div><div class="time">${S.t[i][s]?hm(S.t[i][s]):''}</div></div></div>`}).join('');
-  // houses light from the left in order of progress (never tied to a recipient's house, so no answers leak)
-  const nLit=S.st.filter(x=>x>=2).length,nDone=S.st.filter(x=>x>=3).length;
-  for(let h=1;h<=10;h++){const el=$('h'+h);el.classList.toggle('lit',h<=nLit);el.classList.toggle('done',h<=nDone)}
+  // the post van drives toward the village as the whole office progresses (no house numbers, so nothing points at an answer)
+  const tot=S.st.reduce((a,b)=>a+b,0),nDone=S.st.filter(x=>x>=3).length;
+  $('van').setAttribute('transform','translate('+(150+tot/30*560).toFixed(1)+',0)');
+  document.querySelectorAll('#vill .vw').forEach((w,k)=>w.setAttribute('fill',k<Math.ceil(nDone/2.5)?'#ffd77a':'#4b5b6b'));
+  $('prog').textContent='우체국 전체 배송 '+Math.round(tot/30*100)+'% · 배달 완료 '+nDone+' / 10 부서';
   // automatic notices
   NOTICES.forEach((n,k)=>{const c=S.st.filter(x=>x>=n[0]).length;if(c>=n[1]&&!S.shown.includes(k)){S.shown.push(k);S.msg=n[2];saveQuiet()}});
   $('notice').textContent=S.msg||'모든 소포가 접수되었습니다. 배송을 시작하세요.';
