@@ -9,7 +9,7 @@ export const NOTICES = [ // [stage, departments at or past it, message]
 
 export const fresh = () => ({
   deps: TOK.map(() => ({taps: 0, tele: false, fails: 0, delivered: false, stage: 0,
-    stageTime: [null, null, null, null], unlockSeq: 0, lastSeen: null})),
+    stageTime: [null, null, null, null], unlockSeq: 0, skipSeq: 0, hint: null, lastSeen: null})),
   notes: [], nid: 0, shown: [], fin: false});
 
 // notices are kept as a history ({id, t, msg}, oldest first); state saved before that only had `msg`
@@ -17,6 +17,7 @@ export function upgrade(S) {
   if (!Array.isArray(S.notes)) S.notes = [];
   if (!Number.isInteger(S.nid)) S.nid = 0;
   delete S.msg;
+  for (const d of S.deps) { if (!Number.isInteger(d.skipSeq)) d.skipSeq = 0; if (d.hint === undefined) d.hint = null; }
   return S;
 }
 
@@ -43,12 +44,13 @@ export function report(S, b, now) {
   D.fails = Math.max(0, Math.min(Number(b.fails) || 0, 99));
   D.lastSeen = now;
   if (b.delivered && !D.delivered) { D.delivered = true; if (D.stage < 2) setStage(S, d, 2, now); }
-  return {unlockSeq: D.unlockSeq};
+  return {unlockSeq: D.unlockSeq, skipSeq: D.skipSeq, hint: D.hint};
 }
 
 const okDep = d => Number.isInteger(d) && d >= 0 && d < TOK.length;
 
-export function action(S, b, now) {
+// opts.answers: the 10 answer strings from the ANSWERS Worker secret (never in the repo or pages)
+export function action(S, b, now, opts = {}) {
   switch (b && b.type) {
     case 'stage':
       if (!okDep(b.d) || !Number.isInteger(b.v)) return {error: 'bad'};
@@ -56,6 +58,15 @@ export function action(S, b, now) {
     case 'unlock':
       if (!okDep(b.d)) return {error: 'bad'};
       S.deps[b.d].unlockSeq++; S.deps[b.d].fails = 0; break;
+    case 'skip':
+      if (!okDep(b.d)) return {error: 'bad'};
+      S.deps[b.d].skipSeq++; break;
+    case 'reveal': {
+      if (!okDep(b.d)) return {error: 'bad'};
+      const a = Array.isArray(opts.answers) ? opts.answers[b.d] : null;
+      if (typeof a !== 'string' || !a) return {error: 'noanswers'};
+      S.deps[b.d].hint = a; break;
+    }
     case 'notice': {
       const m = String(b.msg || '').trim().slice(0, 200);
       if (!m) return {error: 'empty'};

@@ -4,7 +4,7 @@ import {fresh, report, action, board, upgrade, TOK} from './src/state.js';
 let S = fresh();
 assert.deepEqual(report(S, {tok: 'nope'}, 1), {error: 'tok'});
 assert.deepEqual(report(S, null, 1), {error: 'tok'});
-assert.deepEqual(report(S, {tok: TOK[0], taps: 100, fails: 1}, 1), {unlockSeq: 0});
+assert.deepEqual(report(S, {tok: TOK[0], taps: 100, fails: 1}, 1), {unlockSeq: 0, skipSeq: 0, hint: null});
 report(S, {tok: TOK[0], taps: 50, fails: 2}, 2);
 assert.equal(S.deps[0].taps, 100, 'taps keep max');
 assert.equal(S.deps[0].fails, 2, 'fails = reported');
@@ -24,7 +24,20 @@ assert.ok(action(S, {type: 'zzz'}, 8).error);
 S.deps[2].fails = 3;
 assert.deepEqual(action(S, {type: 'unlock', d: 2}, 9), {ok: true});
 assert.equal(S.deps[2].unlockSeq, 1); assert.equal(S.deps[2].fails, 0);
-assert.deepEqual(report(S, {tok: TOK[2]}, 10), {unlockSeq: 1});
+assert.deepEqual(report(S, {tok: TOK[2]}, 10), {unlockSeq: 1, skipSeq: 0, hint: null});
+
+S = fresh(); // remote skip + reveal answer to one department
+assert.deepEqual(action(S, {type: 'skip', d: 4}, 1), {ok: true});
+assert.equal(report(S, {tok: TOK[4]}, 2).skipSeq, 1);
+assert.ok(action(S, {type: 'skip', d: 11}, 1).error);
+const ANS = Array.from({length: 10}, (_, i) => 'answer-' + i); // placeholders: real answers live only in the ANSWERS secret
+assert.ok(action(S, {type: 'reveal', d: 0}, 3).error, 'no answers configured');
+assert.deepEqual(action(S, {type: 'reveal', d: 0}, 3, {answers: ANS}), {ok: true});
+assert.equal(report(S, {tok: TOK[0]}, 4).hint, 'answer-0');
+assert.equal(report(S, {tok: TOK[1]}, 4).hint, null, 'other departments get nothing');
+assert.equal(board(S).deps, undefined); assert.ok(!JSON.stringify(board(S)).includes('answer-'), 'never on the board');
+const old2 = {deps: fresh().deps.map(({skipSeq, hint, ...d}) => d), notes: [], nid: 0, shown: [], fin: false};
+upgrade(old2); assert.equal(old2.deps[3].skipSeq, 0); assert.equal(old2.deps[3].hint, null);
 
 S = fresh(); // notices: history with ids, auto rules fire once, manual + delete
 action(S, {type: 'stage', d: 0, v: 1}, 1); action(S, {type: 'stage', d: 1, v: 1}, 1);
@@ -65,7 +78,7 @@ if (B) {
   r = await f('/report', {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: JSON.stringify({tok: TOK[4], taps: 7, delivered: true})});
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('access-control-allow-origin'), O);
-  assert.deepEqual(await r.json(), {unlockSeq: 0});
+  assert.deepEqual(await r.json(), {unlockSeq: 0, skipSeq: 0, hint: null});
   assert.equal((await f('/report', {method: 'POST', body: '{"tok":"bad"}'})).status, 400);
   assert.equal((await f('/report', {method: 'POST', body: 'not json'})).status, 400);
   const b = await (await f('/board')).json();
@@ -77,6 +90,10 @@ if (B) {
   assert.equal(s.deps[4].taps, 7); assert.ok(s.now);
   r = await f('/admin/action', {method: 'OPTIONS', headers: {'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type'}});
   assert.equal(r.status, 204); assert.match(r.headers.get('access-control-allow-headers'), /Authorization/);
+  r = await f('/admin/action', {method: 'POST', headers: A, body: JSON.stringify({type: 'reveal', d: 3})});
+  assert.equal(r.status, 200, 'reveal uses ANSWERS secret');
+  r = await f('/report', {method: 'POST', body: JSON.stringify({tok: TOK[3]})});
+  assert.equal(typeof (await r.json()).hint, 'string');
   assert.equal((await f('/nope')).status, 404);
   await f('/admin/action', {method: 'POST', headers: A, body: JSON.stringify({type: 'reset'})});
   console.log('http ok');

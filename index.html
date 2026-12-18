@@ -64,10 +64,14 @@ section{display:none}
 label{display:block;font-weight:800;margin-bottom:6px}
 #who{width:100%;min-height:52px;border-radius:10px;border:2px solid var(--brass);background:#1c130d;color:var(--paper);padding:0 14px;font-size:18px;margin-bottom:12px}
 .err{min-height:24px;color:#ff9b8f;text-align:center;margin-top:10px}
+[hidden]{display:none!important}
+.hintbox{background:var(--paper);color:var(--ink);border:3px solid var(--brass);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-weight:800;text-align:center;word-break:keep-all}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--paper);color:var(--ink);border:3px solid var(--brass);border-radius:12px;padding:14px 16px;font-weight:800;text-align:center;box-shadow:0 10px 30px #000a;word-break:keep-all}
 .left{text-align:center;font-size:14px;opacity:.85;margin-bottom:8px}
 </style>
 <section id="deliver">
 <div class="top"><h1>편지 배달</h1><p>수신인의 집을 고르고, 그 집에 사는 사람의 이름을 적으세요.</p></div>
+<div class="hintbox" id="hint" hidden></div>
 <label>번지</label>
 <div class="houses" id="houses"></div>
 <label for="who">받는 사람 이름</label>
@@ -110,6 +114,7 @@ label{display:block;font-weight:800;margin-bottom:6px}
 </div>
 <button class="btn" id="sclose" style="margin-top:22px;background:transparent;border:2px solid var(--brass);color:var(--paper)">닫기</button>
 </div></div>
+<div class="toast" id="toast" hidden role="status"></div>
 <div id="shot" aria-hidden="true" style="position:fixed;left:0;top:0;width:56px;height:56px;z-index:15"></div>
 <script>
 {
@@ -147,13 +152,18 @@ $('key').addEventListener('pointerdown',press);
 $('key').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')press(e)});
 if(location.hash==='#reset'){try{localStorage.removeItem('telegraph2')}catch(e){}st={d:-1,n:{},read:null}}
 const fails=()=>(st.f||{})[st.d]||0;
-const lockUI=()=>{const L=fails()>=MAXF;$('lock').style.display=L?'block':'none';$('send').style.display=L?'none':'block';$('left').textContent=L?'':'남은 배달 기회 '+(MAXF-fails())+'번'};
+const lockUI=()=>{const L=fails()>=MAXF;$('lock').style.display=L?'block':'none';$('send').style.display=L?'none':'block';$('left').textContent=L?'':'남은 배달 기회 '+(MAXF-fails())+'번';hintUI()};
 // optional server: report progress + receive remote unlocks; failures are ignored so the game stays offline-safe
 const API=(location.hostname==='localhost'&&new URLSearchParams(location.search).get('api'))||'https://love-letter-api.createmoa.workers.dev';
 const sync=()=>{if(st.d<0)return;const d=st.d,v=st.n[d]||0;
   fetch(API+'/report',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({tok:TOK[d],taps:v,tele:v>=GOAL,fails:(st.f||{})[d]||0,delivered:!!(st.dv||{})[d]}),signal:AbortSignal.timeout?AbortSignal.timeout(5000):undefined})
-  .then(r=>r.ok?r.json():null).then(j=>{if(!j||typeof j.unlockSeq!=='number')return;st.u=st.u||{};if(j.unlockSeq<=(st.u[d]||0))return;
-    st.u[d]=j.unlockSeq;st.f=st.f||{};const was=st.f[d]||0;st.f[d]=0;save();if(st.d===d){lockUI();if(was>=MAXF)$('err').textContent='본부에서 잠금을 풀었습니다'}}).catch(()=>{})};
+  .then(r=>r.ok?r.json():null).then(j=>{if(!j||typeof j.unlockSeq!=='number')return;let ch=false;const here=st.d===d;
+    st.u=st.u||{};if(j.unlockSeq>(st.u[d]||0)){st.u[d]=j.unlockSeq;st.f=st.f||{};const was=st.f[d]||0;st.f[d]=0;ch=true;if(here){lockUI();if(was>=MAXF)$('err').textContent='본부에서 잠금을 풀었습니다'}}
+    st.k=st.k||{};if(j.skipSeq>(st.k[d]||0)){st.k[d]=j.skipSeq;ch=true;if((st.n[d]||0)<GOAL){st.n[d]=GOAL;if(here&&$('tap').style.display==='block'){toast('본부에서 전보를 보냈습니다');tele()}}}
+    st.h=st.h||{};if(typeof j.hint==='string'&&j.hint&&j.hint!==st.h[d]){st.h[d]=j.hint;ch=true;if(here){hintUI();toast('본부 힌트 · '+j.hint)}}
+    if(ch)save()}).catch(()=>{})};
+const hintUI=()=>{const h=st.d>=0&&(st.h||{})[st.d];$('hint').hidden=!h;$('hint').textContent=h?'본부 힌트 · '+h:''};
+let toastT=0;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true},6000)};
 $('goDeliver').addEventListener('click',()=>{$('err').textContent='';show('deliver');lockUI()});
 $('unlock').addEventListener('click',()=>{if($('ucode').value.trim()===dec(UNL[st.d])){st.f=st.f||{};st.f[st.d]=0;save();$('ucode').value='';$('err').textContent='잠금이 풀렸습니다';lockUI()}else{$('err').textContent='해제 번호가 다릅니다'}});
 $('toTele').addEventListener('click',tele);

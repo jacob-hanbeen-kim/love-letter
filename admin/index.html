@@ -26,6 +26,10 @@ input{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--brass
 .seen{font-size:13px;color:#6b5a48;margin-top:4px}
 .seen.old{color:#a89a8a}
 .un{width:100%;margin-top:8px}
+.two{display:flex;gap:6px;margin-top:6px}
+.two button{flex:1;font-size:13px;min-height:40px}
+.two button.armed{background:var(--red);color:#fff}
+.sent{font-size:13px;color:#6b5a48;margin-top:6px;word-break:keep-all}
 .c.lk .un{background:var(--red);color:#fff}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .row>*{flex:1 1 140px}
@@ -54,7 +58,7 @@ const API=(location.hostname==='localhost'&&new URLSearchParams(location.search)
 const N=['분류과','소포과','등기과','전보과','국제우편과','우표과','사서함과','집배과','반송과','특급우편과'];
 const STAT=['접수','분류 완료','수신인 확인','배달 완료'],GOAL=2500,MAXF=3;
 const $=i=>document.getElementById(i);
-let pass='';try{pass=sessionStorage.getItem('lpAdmin')||''}catch(e){}
+let pass='',armed=-1,armT=0,lastS=null;try{pass=sessionStorage.getItem('lpAdmin')||''}catch(e){}
 const call=(path,body)=>fetch(API+path,{method:body?'POST':'GET',
   headers:Object.assign({Authorization:'Bearer '+encodeURIComponent(pass)},body?{'Content-Type':'application/json'}:{}),
   body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});
@@ -64,18 +68,26 @@ function draw(S){$('cards').innerHTML=S.deps.map((d,i)=>{const lk=d.fails>=MAXF;
   +'<div class="stg"><button data-a="stage" data-i="'+i+'" data-v="'+(d.stage-1)+'" aria-label="이전 단계">◀</button><b>'+d.stage+' · '+STAT[d.stage]+'</b><button class="p" data-a="stage" data-i="'+i+'" data-v="'+(d.stage+1)+'">다음 ▶</button></div>'
   +'<div class="info"><span>두드림 '+d.taps+' / '+GOAL+'</span><span>'+(d.tele?'✉ 전보 도착':'✉ 전보 전')+'</span><span>실패 '+d.fails+'/'+MAXF+'</span>'+(d.delivered?'<span>편지 배달됨</span>':'')+'</div>'
   +'<div class="seen'+(!d.lastSeen||S.now-d.lastSeen>120000?' old':'')+'">마지막 연락 '+ago(d.lastSeen,S.now)+'</div>'
-  +'<button class="un" data-a="unlock" data-i="'+i+'">잠금 풀기</button></div>'}).join('');
+  +'<button class="un" data-a="unlock" data-i="'+i+'">잠금 풀기</button>'
+  +'<div class="two"><button data-a="skip" data-i="'+i+'"'+(d.taps>=GOAL?' disabled':'')+'>두드리기 건너뛰기</button>'
+  +'<button data-a="reveal" data-i="'+i+'"'+(armed===i?' class="armed"':'')+'>'+(armed===i?'한 번 더 누르면 전송':'정답 보내기')+'</button></div>'
+  +(d.skipSeq>0&&d.taps<GOAL?'<div class="sent">건너뛰기 보냄 · 휴대폰 연락 기다리는 중</div>':'')
+  +(d.hint?'<div class="sent">정답 보냄 · '+d.hint.replace(/[<>&]/g,'')+'</div>':'')
+  +'</div>'}).join('');
   const ul=$('hist');ul.textContent='';const hm=t=>new Date(t).toTimeString().slice(0,5);
   for(const n of S.notes.slice().reverse()){const li=document.createElement('li'),t=document.createElement('time'),m=document.createElement('span'),b=document.createElement('button');
     t.textContent=hm(n.t);m.textContent=n.msg;b.textContent='삭제';b.dataset.id=n.id;b.setAttribute('aria-label','공지 삭제: '+n.msg);li.append(t,m,b);ul.append(li)}}
 async function refresh(){if(!pass)return;try{const r=await call('/admin/state');if(r.status===401)return logout('번호가 다릅니다');if(!r.ok)throw 0;
-  const S=await r.json();try{sessionStorage.setItem('lpAdmin',pass)}catch(e){}$('bar').hidden=true;$('login').hidden=true;$('app').hidden=false;draw(S)}
+  const S=await r.json();lastS=S;try{sessionStorage.setItem('lpAdmin',pass)}catch(e){}$('bar').hidden=true;$('login').hidden=true;$('app').hidden=false;draw(S)}
   catch(e){if(!$('app').hidden)$('bar').hidden=false;else $('err').textContent='서버에 연결할 수 없습니다'}}
 async function act(body){$('err').textContent='';try{const r=await call('/admin/action',body);if(r.status===401)return logout('번호가 다릅니다');if(!r.ok)throw 0;await refresh();return true}
   catch(e){$('err').textContent='실패했습니다. 연결을 확인하고 다시 눌러 주세요.'}}
 $('go').onclick=()=>{pass=$('pass').value;$('pass').value='';$('err').textContent='';refresh()};
 $('pass').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
-$('cards').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const d=+b.dataset.i;act(b.dataset.a==='stage'?{type:'stage',d,v:+b.dataset.v}:{type:'unlock',d})});
+$('cards').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const d=+b.dataset.i,a=b.dataset.a;
+  if(a==='reveal'&&armed!==d){armed=d;clearTimeout(armT);armT=setTimeout(()=>{armed=-1;if(lastS)draw(lastS)},4000);if(lastS)draw(lastS);return} // reveal needs a second tap
+  if(a==='reveal'){armed=-1;clearTimeout(armT)}
+  act(a==='stage'?{type:'stage',d,v:+b.dataset.v}:{type:a,d})});
 $('send').onclick=()=>{const m=$('msg').value.trim();if(!m)return;act({type:'notice',msg:m}).then(ok=>{if(ok)$('msg').value=''})};
 $('hist').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)act({type:'delnote',id:+b.dataset.id})});
 $('finOn').onclick=()=>act({type:'fin',on:true});

@@ -5,9 +5,9 @@ import {fresh, report, action, board, upgrade} from './state.js';
 export class Store extends DurableObject {
   async load() { return upgrade((await this.ctx.storage.get('S')) || fresh()); }
   async read() { return this.load(); }
-  async run(kind, body, now) {
+  async run(kind, body, now, opts) {
     const S = await this.load();
-    const out = kind === 'report' ? report(S, body, now) : action(S, body, now);
+    const out = kind === 'report' ? report(S, body, now) : action(S, body, now, opts);
     if (!out.error) await this.ctx.storage.put('S', S);
     return out;
   }
@@ -37,7 +37,8 @@ export default {
       if (path.startsWith('/admin/')) {
         if (!(await authOk(req, env))) { await new Promise(r => setTimeout(r, 1000)); return json({error: 'auth'}, 401); }
         if (path === '/admin/state' && req.method === 'GET') return json({...(await store.read()), now});
-        if (path === '/admin/action' && req.method === 'POST') { const r = await store.run('action', await req.json(), now); return json(r, r.error ? 400 : 200); }
+        if (path === '/admin/action' && req.method === 'POST') { let answers = null; try { answers = JSON.parse(env.ANSWERS || 'null'); } catch {}
+          const r = await store.run('action', await req.json(), now, {answers}); return json(r, r.error ? 400 : 200); }
       }
     } catch { return json({error: 'bad request'}, 400); }
     return json({error: 'not found'}, 404);
