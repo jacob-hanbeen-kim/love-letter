@@ -160,7 +160,7 @@ const sync=()=>{if(st.d<0)return;const d=st.d,v=st.n[d]||0;
   .then(r=>r.ok?r.json():null).then(j=>{if(!j||typeof j.unlockSeq!=='number')return;let ch=false;const here=st.d===d;
     st.u=st.u||{};if(j.unlockSeq>(st.u[d]||0)){st.u[d]=j.unlockSeq;st.f=st.f||{};const was=st.f[d]||0;st.f[d]=0;ch=true;if(here){lockUI();if(was>=MAXF)$('err').textContent='본부에서 잠금을 풀었습니다'}}
     st.k=st.k||{};if(j.skipSeq>(st.k[d]||0)){st.k[d]=j.skipSeq;ch=true;if((st.n[d]||0)<GOAL){st.n[d]=GOAL;if(here&&$('tap').style.display==='block'){toast('본부에서 전보를 보냈습니다');tele()}}}
-    st.h=st.h||{};if(typeof j.hint==='string'&&j.hint&&j.hint!==st.h[d]){st.h[d]=j.hint;ch=true;if(here){hintUI();toast('본부 힌트 · '+j.hint)}}
+    st.h=st.h||{};st.hs=st.hs||{};if(typeof j.hint==='string'&&j.hint&&(j.hint!==st.h[d]||(j.hintSeq||0)>(st.hs[d]||0))){st.h[d]=j.hint;st.hs[d]=j.hintSeq||0;ch=true;if(here){hintUI();toast('본부 힌트 · '+j.hint)}}
     if(ch)save()}).catch(()=>{})};
 const hintUI=()=>{const h=st.d>=0&&(st.h||{})[st.d];$('hint').hidden=!h;$('hint').textContent=h?'본부 힌트 · '+h:''};
 let toastT=0;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true},6000)};

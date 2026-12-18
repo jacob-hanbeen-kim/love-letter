@@ -70,7 +70,7 @@ function draw(S){$('cards').innerHTML=S.deps.map((d,i)=>{const lk=d.fails>=MAXF;
   +'<div class="seen'+(!d.lastSeen||S.now-d.lastSeen>120000?' old':'')+'">마지막 연락 '+ago(d.lastSeen,S.now)+'</div>'
   +'<button class="un" data-a="unlock" data-i="'+i+'">잠금 풀기</button>'
   +'<div class="two"><button data-a="skip" data-i="'+i+'"'+(d.taps>=GOAL?' disabled':'')+'>두드리기 건너뛰기</button>'
-  +'<button data-a="reveal" data-i="'+i+'"'+(armed===i?' class="armed"':'')+'>'+(armed===i?'한 번 더 누르면 전송':'정답 보내기')+'</button></div>'
+  +'<button data-a="reveal" data-i="'+i+'"'+(armed===i?' class="armed"':'')+'>'+(armed===i?'한 번 더 누르면 전송':(d.hint?'정답 다시 보내기':'정답 보내기'))+'</button></div>'
   +(d.skipSeq>0&&d.taps<GOAL?'<div class="sent">건너뛰기 보냄 · 휴대폰 연락 기다리는 중</div>':'')
   +(d.hint?'<div class="sent">정답 보냄 · '+d.hint.replace(/[<>&]/g,'')+'</div>':'')
   +'</div>'}).join('');
