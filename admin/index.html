@@ -67,7 +67,7 @@ const API=(location.hostname==='localhost'&&new URLSearchParams(location.search)
 const N=['분류과','소포과','등기과','전보과','국제우편과','우표과','사서함과','집배과','반송과','특급우편과'];
 const STAT=['접수','분류 완료','수신인 확인','배달 완료'],GOAL=2500,MAXF=3;
 const $=i=>document.getElementById(i);
-let pass='',armed=-1,armT=0,lastS=null;try{pass=sessionStorage.getItem('lpAdmin')||''}catch(e){}
+let pass='',armed='',armT=0,lastS=null;try{pass=sessionStorage.getItem('lpAdmin')||''}catch(e){}
 const call=(path,body)=>fetch(API+path,{method:body?'POST':'GET',
   headers:Object.assign({Authorization:'Bearer '+encodeURIComponent(pass)},body?{'Content-Type':'application/json'}:{}),
   body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});
@@ -79,8 +79,9 @@ function draw(S){$('cards').innerHTML=S.deps.map((d,i)=>{const lk=d.fails>=MAXF;
   +'<div class="seen'+(!d.lastSeen||S.now-d.lastSeen>120000?' old':'')+'">마지막 연락 '+ago(d.lastSeen,S.now)+'</div>'
   +'<button class="un" data-a="unlock" data-i="'+i+'">잠금 풀기</button>'
   +'<div class="two"><button data-a="skip" data-i="'+i+'"'+(d.taps>=GOAL?' disabled':'')+'>두드리기 건너뛰기</button>'
-  +'<button data-a="reveal" data-i="'+i+'"'+(armed===i?' class="armed"':'')+'>'+(armed===i?'한 번 더 누르면 전송':(d.hint?'정답 다시 보내기':'정답 보내기'))+'</button></div>'
-  +(d.skipSeq>0&&d.taps<GOAL?'<div class="sent">건너뛰기 보냄 · 휴대폰 연락 기다리는 중</div>':'')
+  +'<button data-a="reveal" data-i="'+i+'"'+(armed==='reveal'+i?' class="armed"':'')+'>'+(armed==='reveal'+i?'한 번 더 누르면 전송':(d.hint?'정답 다시 보내기':'정답 보내기'))+'</button></div>'
+  +'<div class="two"><button data-a="resetdep" data-i="'+i+'"'+(armed==='resetdep'+i?' class="armed"':'')+'>'+(armed==='resetdep'+i?'한 번 더 누르면 초기화':'이 부서 초기화 (두드림·힌트·실패)')+'</button></div>'
+  +(d.skipWait?'<div class="sent">건너뛰기 보냄 · 휴대폰 연락 기다리는 중</div>':'')
   +(d.hint?'<div class="sent">정답 보냄 · '+d.hint.replace(/[<>&]/g,'')+'</div>':'')
   +'</div>'}).join('');
   const ul=$('hist');ul.textContent='';const hm=t=>new Date(t).toTimeString().slice(0,5);
@@ -94,8 +95,8 @@ async function act(body){$('err').textContent='';try{const r=await call('/admin/
 $('go').onclick=()=>{pass=$('pass').value;$('pass').value='';$('err').textContent='';refresh()};
 $('pass').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
 $('cards').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const d=+b.dataset.i,a=b.dataset.a;
-  if(a==='reveal'&&armed!==d){armed=d;clearTimeout(armT);armT=setTimeout(()=>{armed=-1;if(lastS)draw(lastS)},4000);if(lastS)draw(lastS);return} // reveal needs a second tap
-  if(a==='reveal'){armed=-1;clearTimeout(armT)}
+  if(a==='reveal'||a==='resetdep'){if(armed!==a+d){armed=a+d;clearTimeout(armT);armT=setTimeout(()=>{armed='';if(lastS)draw(lastS)},4000);if(lastS)draw(lastS);return} // needs a second tap
+    armed='';clearTimeout(armT)}
   act(a==='stage'?{type:'stage',d,v:+b.dataset.v}:{type:a,d})});
 $('send').onclick=()=>{const m=$('msg').value.trim();if(!m)return;act({type:'notice',msg:m}).then(ok=>{if(ok)$('msg').value=''})};
 $('hist').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)act({type:'delnote',id:+b.dataset.id})});

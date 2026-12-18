@@ -9,7 +9,7 @@ export const NOTICES = [ // [stage, departments at or past it, message]
 
 export const fresh = () => ({
   deps: TOK.map(() => ({taps: 0, tele: false, fails: 0, delivered: false, stage: 0,
-    stageTime: [null, null, null, null], unlockSeq: 0, skipSeq: 0, hint: null, hintSeq: 0, lastSeen: null})),
+    stageTime: [null, null, null, null], unlockSeq: 0, skipSeq: 0, hint: null, hintSeq: 0, resetSeq: 0, skipWait: false, lastSeen: null})),
   notes: [], nid: 0, shown: [], fin: false});
 
 // notices are kept as a history ({id, t, msg}, oldest first); state saved before that only had `msg`
@@ -17,7 +17,7 @@ export function upgrade(S) {
   if (!Array.isArray(S.notes)) S.notes = [];
   if (!Number.isInteger(S.nid)) S.nid = 0;
   delete S.msg;
-  for (const d of S.deps) { if (!Number.isInteger(d.skipSeq)) d.skipSeq = 0; if (d.hint === undefined) d.hint = null; if (!Number.isInteger(d.hintSeq)) d.hintSeq = 0; }
+  for (const d of S.deps) { if (!Number.isInteger(d.skipSeq)) d.skipSeq = 0; if (d.hint === undefined) d.hint = null; if (!Number.isInteger(d.hintSeq)) d.hintSeq = 0; if (!Number.isInteger(d.resetSeq)) d.resetSeq = 0; }
   return S;
 }
 
@@ -39,12 +39,16 @@ export function report(S, b, now) {
   const d = TOK.indexOf(b && b.tok);
   if (d < 0) return {error: 'tok'};
   const D = S.deps[d];
-  D.taps = Math.max(D.taps, Math.min(Number(b.taps) || 0, 1e6));
-  D.tele = D.tele || !!b.tele;
-  D.fails = Math.max(0, Math.min(Number(b.fails) || 0, 99));
   D.lastSeen = now;
-  if (b.delivered && !D.delivered) { D.delivered = true; if (D.stage < 2) setStage(S, d, 2, now); }
-  return {unlockSeq: D.unlockSeq, skipSeq: D.skipSeq, hint: D.hint, hintSeq: D.hintSeq};
+  // a phone that hasn't applied the latest department reset still holds old progress: ignore it until it does
+  if ((Number(b.rs) || 0) >= D.resetSeq) {
+    D.taps = Math.max(D.taps, Math.min(Number(b.taps) || 0, 1e6));
+    D.tele = D.tele || !!b.tele;
+    D.fails = Math.max(0, Math.min(Number(b.fails) || 0, 99));
+    if (D.taps >= 2500) D.skipWait = false;
+    if (b.delivered && !D.delivered) { D.delivered = true; if (D.stage < 2) setStage(S, d, 2, now); }
+  }
+  return {unlockSeq: D.unlockSeq, skipSeq: D.skipSeq, hint: D.hint, hintSeq: D.hintSeq, resetSeq: D.resetSeq};
 }
 
 const okDep = d => Number.isInteger(d) && d >= 0 && d < TOK.length;
@@ -60,7 +64,7 @@ export function action(S, b, now, opts = {}) {
       S.deps[b.d].unlockSeq++; S.deps[b.d].fails = 0; break;
     case 'skip':
       if (!okDep(b.d)) return {error: 'bad'};
-      S.deps[b.d].skipSeq++; break;
+      S.deps[b.d].skipSeq++; S.deps[b.d].skipWait = true; break;
     case 'reveal': {
       if (!okDep(b.d)) return {error: 'bad'};
       const a = Array.isArray(opts.answers) ? opts.answers[b.d] : null;
@@ -76,6 +80,13 @@ export function action(S, b, now, opts = {}) {
       if (!Number.isInteger(b.id)) return {error: 'bad'};
       S.notes = S.notes.filter(n => n.id !== b.id); break;
     case 'fin': S.fin = !!b.on; break;
+    case 'resetdep': { // phone progress only; staff stages 1 and 3 stay (stage 2 came from the phone)
+      if (!okDep(b.d)) return {error: 'bad'};
+      const D = S.deps[b.d];
+      Object.assign(D, {taps: 0, tele: false, fails: 0, delivered: false, hint: null, skipWait: false, resetSeq: D.resetSeq + 1});
+      if (D.stage === 2) { D.stage = 1; D.stageTime[2] = null; }
+      break;
+    }
     case 'reset': Object.assign(S, fresh()); break;
     default: return {error: 'type'};
   }

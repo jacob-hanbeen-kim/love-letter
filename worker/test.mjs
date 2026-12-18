@@ -4,7 +4,7 @@ import {fresh, report, action, board, upgrade, TOK} from './src/state.js';
 let S = fresh();
 assert.deepEqual(report(S, {tok: 'nope'}, 1), {error: 'tok'});
 assert.deepEqual(report(S, null, 1), {error: 'tok'});
-assert.deepEqual(report(S, {tok: TOK[0], taps: 100, fails: 1}, 1), {unlockSeq: 0, skipSeq: 0, hint: null, hintSeq: 0});
+assert.deepEqual(report(S, {tok: TOK[0], taps: 100, fails: 1}, 1), {unlockSeq: 0, skipSeq: 0, hint: null, hintSeq: 0, resetSeq: 0});
 report(S, {tok: TOK[0], taps: 50, fails: 2}, 2);
 assert.equal(S.deps[0].taps, 100, 'taps keep max');
 assert.equal(S.deps[0].fails, 2, 'fails = reported');
@@ -24,7 +24,7 @@ assert.ok(action(S, {type: 'zzz'}, 8).error);
 S.deps[2].fails = 3;
 assert.deepEqual(action(S, {type: 'unlock', d: 2}, 9), {ok: true});
 assert.equal(S.deps[2].unlockSeq, 1); assert.equal(S.deps[2].fails, 0);
-assert.deepEqual(report(S, {tok: TOK[2]}, 10), {unlockSeq: 1, skipSeq: 0, hint: null, hintSeq: 0});
+assert.deepEqual(report(S, {tok: TOK[2]}, 10), {unlockSeq: 1, skipSeq: 0, hint: null, hintSeq: 0, resetSeq: 0});
 
 S = fresh(); // remote skip + reveal answer to one department
 assert.deepEqual(action(S, {type: 'skip', d: 4}, 1), {ok: true});
@@ -41,6 +41,23 @@ assert.equal(report(S, {tok: TOK[1]}, 4).hint, null, 'other departments get noth
 assert.equal(board(S).deps, undefined); assert.ok(!JSON.stringify(board(S)).includes('answer-'), 'never on the board');
 const old2 = {deps: fresh().deps.map(({skipSeq, hint, hintSeq, ...d}) => d), notes: [], nid: 0, shown: [], fin: false};
 upgrade(old2); assert.equal(old2.deps[3].hintSeq, 0); assert.equal(old2.deps[3].skipSeq, 0); assert.equal(old2.deps[3].hint, null);
+
+S = fresh(); // reset one department: server and (via resetSeq) its phone
+report(S, {tok: TOK[2], taps: 2500, tele: true, fails: 2, delivered: true}, 1);
+action(S, {type: 'skip', d: 2}, 1); action(S, {type: 'reveal', d: 2}, 1, {answers: ANS});
+report(S, {tok: TOK[5], taps: 40}, 1);
+assert.deepEqual(action(S, {type: 'resetdep', d: 2}, 2), {ok: true});
+let D2 = S.deps[2];
+assert.deepEqual([D2.taps, D2.tele, D2.fails, D2.delivered, D2.hint, D2.stage, D2.resetSeq, D2.skipWait], [0, false, 0, false, null, 1, 1, false]);
+assert.equal(S.deps[5].taps, 40, 'other departments untouched');
+let rr = report(S, {tok: TOK[2], taps: 2500, delivered: true, rs: 0}, 3);
+assert.equal(rr.resetSeq, 1); assert.equal(S.deps[2].taps, 0, 'stale phone (old rs) cannot undo the reset');
+assert.equal(S.deps[2].lastSeen, 3);
+report(S, {tok: TOK[2], taps: 7, rs: 1}, 4); assert.equal(S.deps[2].taps, 7, 'phone that applied the reset reports again');
+S.deps[3].stage = 3; action(S, {type: 'resetdep', d: 3}, 5); assert.equal(S.deps[3].stage, 3, 'staff stage 3 kept');
+assert.ok(action(S, {type: 'resetdep', d: 10}, 5).error);
+action(S, {type: 'skip', d: 4}, 6); assert.equal(S.deps[4].skipWait, true);
+report(S, {tok: TOK[4], taps: 2500, rs: 0}, 7); assert.equal(S.deps[4].skipWait, false, 'skip arrived');
 
 S = fresh(); // notices: history with ids, auto rules fire once, manual + delete
 action(S, {type: 'stage', d: 0, v: 1}, 1); action(S, {type: 'stage', d: 1, v: 1}, 1);
@@ -84,7 +101,7 @@ if (B) {
   r = await f('/report', {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: JSON.stringify({tok: TOK[4], taps: 7, delivered: true})});
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('access-control-allow-origin'), O);
-  assert.deepEqual(await r.json(), {unlockSeq: 0, skipSeq: 0, hint: null, hintSeq: 0});
+  assert.deepEqual(await r.json(), {unlockSeq: 0, skipSeq: 0, hint: null, hintSeq: 0, resetSeq: 0});
   assert.equal((await f('/report', {method: 'POST', body: '{"tok":"bad"}'})).status, 400);
   assert.equal((await f('/report', {method: 'POST', body: 'not json'})).status, 400);
   const b = await (await f('/board')).json();
