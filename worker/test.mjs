@@ -78,6 +78,9 @@ if (B) {
   assert.equal(r.status, 200);
   assert.equal((await f('/admin/state', {headers: {Authorization: 'Bearer wrong'}})).status, 401);
   assert.equal((await f('/admin/state')).status, 401);
+  assert.equal((await f('/admin/key')).status, 401, 'answer key needs the admin pass');
+  r = await f('/admin/key', {headers: A}); assert.equal(r.status, 200);
+  const key = await r.json(); assert.ok(Array.isArray(key) && key.length >= 1 && key[0].t, 'KEY_1 from .dev.vars');
   r = await f('/report', {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: JSON.stringify({tok: TOK[4], taps: 7, delivered: true})});
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('access-control-allow-origin'), O);

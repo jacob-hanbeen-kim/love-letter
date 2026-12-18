@@ -37,6 +37,8 @@ export default {
       if (path.startsWith('/admin/')) {
         if (!(await authOk(req, env))) { await new Promise(r => setTimeout(r, 1000)); return json({error: 'auth'}, 401); }
         if (path === '/admin/state' && req.method === 'GET') return json({...(await store.read()), now});
+        // answer key sections live in KEY_1, KEY_2, ... secrets (never in the repo); bad JSON is skipped
+        if (path === '/admin/key' && req.method === 'GET') return json(Object.keys(env).filter(k => /^KEY_\d+$/.test(k)).sort((a, b) => a.slice(4) - b.slice(4)).flatMap(k => { try { return [JSON.parse(env[k])]; } catch { return []; } }));
         if (path === '/admin/action' && req.method === 'POST') { let answers = null; try { answers = JSON.parse(env.ANSWERS || 'null'); } catch {}
           const r = await store.run('action', await req.json(), now, {answers}); return json(r, r.error ? 400 : 200); }
       }
