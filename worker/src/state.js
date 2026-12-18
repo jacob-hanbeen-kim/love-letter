@@ -1,0 +1,57 @@
+export const TOK = ['485z7', 'dcvnd', '65h4j', 'qj7dy', 'hx7kp', 'hwup5', '3djyg', 'qm3rr', 'fcstd', 's5nta'];
+export const NOTICES = [ // [stage, departments at or past it, message]
+  [1, 3, '결재를 받은 부서는 국장이 준 쪽지를 버리지 마세요. 대장에 쓸 곳이 있습니다.'],
+  [1, 6, '분류대의 우표 중 좌우가 뒤집힌 것은 가짜입니다.'],
+  [2, 2, '엽서는 번지 다음에 소인 날짜 순서입니다. 윗부분 띠만 보이게 겹쳐 보세요.'],
+  [2, 5, '"이사 감" 도장이 찍힌 편지는 적힌 새 주소로 다시 보내야 합니다.'],
+  [3, 3, '사서함 안의 마지막 기록은 대장의 날짜와 칸을 따라가면 읽힙니다.'],
+  [3, 8, '아직 배달 중인 부서가 있습니다. 끝난 부서는 주변을 도와주세요.']];
+
+export const fresh = () => ({
+  deps: TOK.map(() => ({taps: 0, tele: false, fails: 0, delivered: false, stage: 0,
+    stageTime: [null, null, null, null], unlockSeq: 0, lastSeen: null})),
+  msg: null, shown: [], fin: false});
+
+const allDone = S => S.deps.every(d => d.stage >= 3);
+
+function setStage(S, d, v, now) {
+  const was = allDone(S), D = S.deps[d];
+  D.stage = Math.max(0, Math.min(3, v));
+  if (D.stage > 0 && !D.stageTime[D.stage]) D.stageTime[D.stage] = now;
+  NOTICES.forEach(([s, c, m], k) => {
+    if (!S.shown.includes(k) && S.deps.filter(x => x.stage >= s).length >= c) { S.shown.push(k); S.msg = m; }
+  });
+  if (!was && allDone(S)) S.fin = true; // only on the transition, so staff can close the ending
+}
+
+export function report(S, b, now) {
+  const d = TOK.indexOf(b && b.tok);
+  if (d < 0) return {error: 'tok'};
+  const D = S.deps[d];
+  D.taps = Math.max(D.taps, Math.min(Number(b.taps) || 0, 1e6));
+  D.tele = D.tele || !!b.tele;
+  D.fails = Math.max(0, Math.min(Number(b.fails) || 0, 99));
+  D.lastSeen = now;
+  if (b.delivered && !D.delivered) { D.delivered = true; if (D.stage < 2) setStage(S, d, 2, now); }
+  return {unlockSeq: D.unlockSeq};
+}
+
+const okDep = d => Number.isInteger(d) && d >= 0 && d < TOK.length;
+
+export function action(S, b, now) {
+  switch (b && b.type) {
+    case 'stage':
+      if (!okDep(b.d) || !Number.isInteger(b.v)) return {error: 'bad'};
+      setStage(S, b.d, b.v, now); break;
+    case 'unlock':
+      if (!okDep(b.d)) return {error: 'bad'};
+      S.deps[b.d].unlockSeq++; S.deps[b.d].fails = 0; break;
+    case 'notice': S.msg = String(b.msg || '').slice(0, 200) || S.msg; break;
+    case 'fin': S.fin = !!b.on; break;
+    case 'reset': Object.assign(S, fresh()); break;
+    default: return {error: 'type'};
+  }
+  return {ok: true};
+}
+
+export const board = S => ({stages: S.deps.map(d => d.stage), stageTimes: S.deps.map(d => d.stageTime), msg: S.msg, fin: S.fin});

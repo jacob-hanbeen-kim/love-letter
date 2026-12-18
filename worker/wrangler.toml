@@ -1,0 +1,14 @@
+name = "love-letter-api"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[vars]
+ALLOW_ORIGIN = "https://jacob-hanbeen-kim.github.io"
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Store"]
