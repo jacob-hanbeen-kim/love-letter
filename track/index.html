@@ -43,15 +43,6 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 .final.on{display:flex}
 .final h2{font-size:7vh;color:var(--glow);margin:0 0 2vh}
 .final p{font-size:3vh}
-/* admin */
-#admin{position:fixed;right:1vw;top:1vh;width:min(440px,96vw);max-height:96vh;overflow:auto;background:#fffaf0;color:var(--ink);border-radius:14px;padding:14px;box-shadow:0 8px 40px rgba(0,0,0,.5);display:none;z-index:9;font-size:14px}
-#admin.on{display:block}
-#admin h3{margin:0 0 8px}
-#admin .row{display:grid;grid-template-columns:90px 1fr auto auto;gap:6px;align-items:center;margin:4px 0}
-#admin button{border:0;border-radius:8px;padding:8px 10px;font-weight:700;background:#e9dcc2;cursor:pointer}
-#admin button.p{background:var(--blue);color:#fff}
-#admin input{width:100%;padding:8px;border-radius:8px;border:1px solid #ccb}
-.gear{position:fixed;right:6px;bottom:6px;opacity:.15;font-size:18px;cursor:pointer;z-index:8;background:none;border:0;color:#fff}
 </style>
 </head>
 <body>
@@ -68,38 +59,18 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 <section class="ticker"><b>본부 공지</b><span id="notice">모든 소포가 접수되었습니다. 배송을 시작하세요.</span></section>
 </div>
 <div class="final" id="final"><h2>모든 편지가 배달되었습니다</h2><p>각 부서는 창립자의 마지막 기록을 들고 본부 앞으로 모이세요.</p></div>
-<button class="gear" id="gear" title="본부">⚙</button>
-<div id="admin">
-<h3>본부 조작판</h3>
-<div id="lockbox"><input id="pin" type="password" placeholder="본부 번호" inputmode="numeric"><button class="p" id="pinok" style="margin-top:6px;width:100%">열기</button></div>
-<div id="ctl" style="display:none">
-<p style="margin:4px 0 8px">단계: 0 접수 · 1 분류 완료(Phase 1 결재) · 2 수신인 확인(Phase 2 편지) · 3 배달 완료(Phase 3 사서함)</p>
-<div id="rows"></div>
-<p style="margin:10px 0 4px">직접 공지 띄우기</p>
-<input id="msg" placeholder="예: 5분 남았습니다"><button class="p" id="send" style="margin-top:6px;width:100%">공지 띄우기</button>
-<div style="display:flex;gap:6px;margin-top:10px"><button id="fin">엔딩 화면</button><button id="unfin">엔딩 닫기</button><button id="reset" style="margin-left:auto;background:#f3c9c2">전체 초기화</button></div>
-<p style="font-size:12px;color:#777;margin-top:8px">프로젝터 창은 그냥 이 주소, 본부 노트북 창은 주소 끝에 #admin. 같은 브라우저 안에서 두 창이 자동으로 맞춰집니다.</p>
-</div></div>
+<div id="wait" hidden style="position:fixed;left:10px;bottom:6px;opacity:.45;font-size:1.6vh">연결 대기 중</div>
 <script>
 {
 const D=[['A','분류과'],['B','소포과'],['C','등기과'],['D','전보과'],['E','국제우편과'],['F','우표과'],['G','사서함과'],['H','집배과'],['I','반송과'],['J','특급우편과']];
 const TN=['LP-A31','LP-B58','LP-C14','LP-D77','LP-E42','LP-F26','LP-G63','LP-H85','LP-I19','LP-J50'];
 const STAT=['접수','분류 완료','수신인 확인','배달 완료'];
-const PIN='1229';
-const NOTICES=[ // [stage, how many departments at or past it, message]
- [1,3,'결재를 받은 부서는 국장이 준 쪽지를 버리지 마세요. 대장에 쓸 곳이 있습니다.'],
- [1,6,'분류대의 우표 중 좌우가 뒤집힌 것은 가짜입니다.'],
- [2,2,'엽서는 번지 다음에 소인 날짜 순서입니다. 윗부분 띠만 보이게 겹쳐 보세요.'],
- [2,5,'"이사 감" 도장이 찍힌 편지는 적힌 새 주소로 다시 보내야 합니다.'],
- [3,3,'사서함 안의 마지막 기록은 대장의 날짜와 칸을 따라가면 읽힙니다.'],
- [3,8,'아직 배달 중인 부서가 있습니다. 끝난 부서는 주변을 도와주세요.']];
+const API=(location.hostname==='localhost'&&new URLSearchParams(location.search).get('api'))||'https://love-letter-api.createmoa.workers.dev';
 const $=i=>document.getElementById(i);
-let S={st:Array(10).fill(0),t:Array(10).fill(null).map(()=>[null,null,null,null]),shown:[],msg:null,fin:false};
-const load=()=>{try{const v=JSON.parse(localStorage.getItem('track1')||'null');if(v)S=Object.assign(S,v)}catch(e){}};
-const bc=('BroadcastChannel' in window)?new BroadcastChannel('track1'):null;
-const save=()=>{try{localStorage.setItem('track1',JSON.stringify(S))}catch(e){}if(bc)bc.postMessage('u')};
+// last board from the server, cached so a refresh while offline still shows it
+let S={st:Array(10).fill(0),t:Array(10).fill(null).map(()=>[null,null,null,null]),msg:null,fin:false};
+try{const v=JSON.parse(localStorage.getItem('track2')||'null');if(v)S=v}catch(e){}
 const hm=d=>d?new Date(d).toTimeString().slice(0,5):'';
-const _unused=h=>`<svg viewBox="0 0 100 100"><polygon class="roof" points="8,46 50,10 92,46" fill="#8b5a3c" stroke="#1c120c" stroke-width="3"/><rect class="body" x="16" y="44" width="68" height="50" fill="#d9c3a0" stroke="#1c120c" stroke-width="3"/><rect class="win" x="24" y="52" width="18" height="16" fill="#4b5b6b"/><rect class="win" x="58" y="52" width="18" height="16" fill="#4b5b6b"/><rect x="43" y="70" width="14" height="24" fill="#6b4630"/></svg>`;
 let prev=null;
 function draw(){
   $('board').innerHTML=D.map(([k,n],i)=>{const s=S.st[i];return `<div class="card${prev&&prev[i]!==s?' flash':''}"><div><div class="dn">${n}</div><div class="tn">운송장 ${TN[i]}</div></div><div><div class="steps">${[1,2,3,4].map(j=>`<div class="st${j-1<=s?' on':''}${j===4&&s===3?' last':''}"></div>`).join('')}</div><div class="stat${s===3?' fin':''}">${STAT[s]}</div><div class="time">${S.t[i][s]?hm(S.t[i][s]):''}</div></div></div>`}).join('');
@@ -108,30 +79,14 @@ function draw(){
   $('van').setAttribute('transform','translate('+(150+tot/30*560).toFixed(1)+',0)');
   document.querySelectorAll('#vill .vw').forEach((w,k)=>w.setAttribute('fill',k<Math.ceil(nDone/2.5)?'#ffd77a':'#4b5b6b'));
   $('prog').textContent='우체국 전체 배송 '+Math.round(tot/30*100)+'% · 배달 완료 '+nDone+' / 10 부서';
-  // automatic notices
-  NOTICES.forEach((n,k)=>{const c=S.st.filter(x=>x>=n[0]).length;if(c>=n[1]&&!S.shown.includes(k)){S.shown.push(k);S.msg=n[2];saveQuiet()}});
   $('notice').textContent=S.msg||'모든 소포가 접수되었습니다. 배송을 시작하세요.';
-  if(S.st.every(x=>x>=3)&&!S.fin){S.fin=true;saveQuiet()}
   $('final').classList.toggle('on',!!S.fin);
   prev=S.st.slice();
-  if(adminOpen)rows();
 }
-const saveQuiet=()=>{try{localStorage.setItem('track1',JSON.stringify(S))}catch(e){}};
-function setStage(i,v){v=Math.max(0,Math.min(3,v));S.st[i]=v;if(v>0&&!S.t[i][v])S.t[i][v]=Date.now();save();draw()}
-let adminOpen=false;
-function rows(){$('rows').innerHTML=D.map(([k,n],i)=>`<div class="row"><b>${n}</b><span>${STAT[S.st[i]]}</span><button data-i="${i}" data-d="-1">◀</button><button class="p" data-i="${i}" data-d="1">다음 ▶</button></div>`).join('')}
-$('rows').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setStage(+b.dataset.i,S.st[+b.dataset.i]+(+b.dataset.d))});
-$('gear').onclick=()=>{adminOpen=!adminOpen;$('admin').classList.toggle('on',adminOpen)};
-$('pinok').onclick=()=>{if($('pin').value===PIN){$('lockbox').style.display='none';$('ctl').style.display='block';rows()}};
-$('send').onclick=()=>{S.msg=$('msg').value||S.msg;$('msg').value='';save();draw()};
-$('fin').onclick=()=>{S.fin=true;save();draw()};
-$('unfin').onclick=()=>{S.fin=false;save();draw()};
-$('reset').onclick=()=>{if(confirm('전체 초기화할까요?')){localStorage.removeItem('track1');S={st:Array(10).fill(0),t:Array(10).fill(null).map(()=>[null,null,null,null]),shown:[],msg:null,fin:false};save();draw()}};
-if(location.hash==='#admin'){adminOpen=true;$('admin').classList.add('on')}
-if(bc)bc.onmessage=()=>{load();draw()};
-addEventListener('storage',e=>{if(e.key==='track1'){load();draw()}});
+async function poll(){try{const r=await fetch(API+'/board',{signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});if(!r.ok)throw 0;const b=await r.json();
+  S={st:b.stages,t:b.stageTimes,msg:b.msg,fin:b.fin};try{localStorage.setItem('track2',JSON.stringify(S))}catch(e){}$('wait').hidden=true;draw()}catch(e){$('wait').hidden=false}}
 setInterval(()=>{$('clock').textContent=new Date().toTimeString().slice(0,5)},1000);
-load();draw();
+draw();poll();setInterval(poll,3000);
 }
 </script>
 </body>
