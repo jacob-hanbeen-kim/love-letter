@@ -100,7 +100,7 @@ label{display:block;font-weight:800;margin-bottom:6px}
 <div id="staff" style="display:none;position:fixed;inset:0;background:rgba(20,12,8,.94);z-index:20;padding:24px;overflow:auto">
 <div style="max-width:420px;margin:0 auto">
 <h2 style="margin:0 0 6px">본부 전용</h2><p style="opacity:.8;margin:0 0 14px">이 휴대폰의 기록만 바뀝니다.</p>
-<div id="spin"><input id="sp" type="password" inputmode="numeric" placeholder="본부 번호" style="width:100%;min-height:52px;border-radius:10px;border:2px solid var(--brass);background:#1c130d;color:var(--paper);padding:0 14px;font-size:18px"><button class="btn" id="spok" style="margin-top:10px">열기</button></div>
+<div id="spin"><input id="sp" type="password" autocomplete="off" placeholder="본부 암호" style="width:100%;min-height:52px;border-radius:10px;border:2px solid var(--brass);background:#1c130d;color:var(--paper);padding:0 14px;font-size:18px"><button class="btn" id="spok" style="margin-top:10px">열기</button></div>
 <div id="sctl" style="display:none">
 <p id="sinfo" style="margin:0 0 12px"></p>
 <button class="btn" id="sskip">전보 바로 도착 (두드리기 건너뛰기)</button>
@@ -140,26 +140,33 @@ const route=()=>{
   draw();show('tap');
 };
 const h0=fromHash();if(h0>=0&&h0!==st.d){st.d=h0;st.read=null;save()}
-$('deps').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;st.d=+b.dataset.i;st.read=null;save();route()});
+$('deps').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;st.d=+b.dataset.i;st.read=null;save();route();sync()});
 const press=e=>{e.preventDefault();if(n()>=GOAL)return;st.n[st.d]=n()+1;const k=$('key');k.classList.add('down');setTimeout(()=>k.classList.remove('down'),60);draw();
-  if(n()>=GOAL){save();setTimeout(tele,400)}else if(n()%10===0)save()};
+  if(n()>=GOAL){save();sync();setTimeout(tele,400)}else if(n()%10===0)save()};
 $('key').addEventListener('pointerdown',press);
 $('key').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')press(e)});
 if(location.hash==='#reset'){try{localStorage.removeItem('telegraph2')}catch(e){}st={d:-1,n:{},read:null}}
 const fails=()=>(st.f||{})[st.d]||0;
 const lockUI=()=>{const L=fails()>=MAXF;$('lock').style.display=L?'block':'none';$('send').style.display=L?'none':'block';$('left').textContent=L?'':'남은 배달 기회 '+(MAXF-fails())+'번'};
+// optional server: report progress + receive remote unlocks; failures are ignored so the game stays offline-safe
+const API=(location.hostname==='localhost'&&new URLSearchParams(location.search).get('api'))||'https://love-letter-api.createmoa.workers.dev';
+const sync=()=>{if(st.d<0)return;const d=st.d,v=st.n[d]||0;
+  fetch(API+'/report',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({tok:TOK[d],taps:v,tele:v>=GOAL,fails:(st.f||{})[d]||0,delivered:!!(st.dv||{})[d]}),signal:AbortSignal.timeout?AbortSignal.timeout(5000):undefined})
+  .then(r=>r.ok?r.json():null).then(j=>{if(!j||typeof j.unlockSeq!=='number')return;st.u=st.u||{};if(j.unlockSeq<=(st.u[d]||0))return;
+    st.u[d]=j.unlockSeq;st.f=st.f||{};const was=st.f[d]||0;st.f[d]=0;save();if(st.d===d){lockUI();if(was>=MAXF)$('err').textContent='본부에서 잠금을 풀었습니다'}}).catch(()=>{})};
 $('goDeliver').addEventListener('click',()=>{$('err').textContent='';show('deliver');lockUI()});
 $('unlock').addEventListener('click',()=>{if($('ucode').value.trim()===dec(UNL[st.d])){st.f=st.f||{};st.f[st.d]=0;save();$('ucode').value='';$('err').textContent='잠금이 풀렸습니다';lockUI()}else{$('err').textContent='해제 번호가 다릅니다'}});
 $('toTele').addEventListener('click',tele);
-// staff panel: tap the department name 5 times quickly, PIN 1229
-let taps5=[];const SPIN='OTIyMQ==';
+// staff panel: tap the department name 5 times quickly, then the staff passphrase (only its SHA-256 is stored here)
+let taps5=[];const SHASH='4b79692fef275036099c99b7941eb7e7bc5ee9cd3d7f691f3974713f77bd262e';
+const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s.normalize('NFC'))))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const staffTap=()=>{const t=Date.now();taps5=taps5.filter(x=>t-x<2500);taps5.push(t);if(taps5.length>=5){taps5=[];$('staff').style.display='block';$('sp').value='';$('spin').style.display='block';$('sctl').style.display='none'}};
 $('dname').addEventListener('click',staffTap);$('shot').addEventListener('click',staffTap);
 const sinfo=()=>{$('sinfo').textContent=st.d<0?'부서가 아직 정해지지 않았습니다':(D[st.d][0]+' · 두드린 수 '+n()+' / '+GOAL+' · 배달 실패 '+fails()+'번')};
-$('spok').addEventListener('click',()=>{if($('sp').value===dec(SPIN)){$('spin').style.display='none';$('sctl').style.display='block';sinfo()}});
-$('sskip').addEventListener('click',()=>{if(st.d<0)return;st.n[st.d]=GOAL;save();sinfo();$('staff').style.display='none';route()});
-$('sunlock').addEventListener('click',()=>{if(st.d<0)return;st.f=st.f||{};st.f[st.d]=0;save();sinfo();lockUI()});
-$('sclear').addEventListener('click',()=>{if(st.d<0)return;st.n[st.d]=0;(st.f||{})[st.d]=0;st.read=null;save();sinfo();$('staff').style.display='none';route()});
+$('spok').addEventListener('click',async()=>{if(await sha($('sp').value.trim())===SHASH){$('spin').style.display='none';$('sctl').style.display='block';sinfo()}});
+$('sskip').addEventListener('click',()=>{if(st.d<0)return;st.n[st.d]=GOAL;save();sync();sinfo();$('staff').style.display='none';route()});
+$('sunlock').addEventListener('click',()=>{if(st.d<0)return;st.f=st.f||{};st.f[st.d]=0;save();sync();sinfo();lockUI()});
+$('sclear').addEventListener('click',()=>{if(st.d<0)return;st.n[st.d]=0;(st.f||{})[st.d]=0;(st.dv||{})[st.d]=false;st.read=null;save();sync();sinfo();$('staff').style.display='none';route()});
 $('sdept').addEventListener('click',()=>{st.d=-1;st.read=null;save();$('staff').style.display='none';history.replaceState(null,'',location.pathname);route()});
 $('sclose').addEventListener('click',()=>{$('staff').style.display='none';$('spin').style.display='block';$('sctl').style.display='none'});
 $('toDeliver').addEventListener('click',()=>{st.read=null;save();show('deliver');lockUI()});
@@ -171,10 +178,12 @@ $('send').addEventListener('click',()=>{
   if(!house){$('err').textContent='번지를 먼저 고르세요';return}
   if(!name){$('err').textContent='받는 사람 이름을 적으세요';return}
   const t=open(house,name);
-  if(!t){st.f=st.f||{};st.f[st.d]=fails()+1;save();$('err').textContent=fails()>=MAXF?'':'이 번지와 이름으로는 우리 부서의 편지를 배달할 수 없습니다';lockUI();return}
-  st.read={d:st.d,h:house,name};save();letter();
+  if(!t){st.f=st.f||{};st.f[st.d]=fails()+1;save();sync();$('err').textContent=fails()>=MAXF?'':'이 번지와 이름으로는 우리 부서의 편지를 배달할 수 없습니다';lockUI();return}
+  st.read={d:st.d,h:house,name};st.dv=st.dv||{};st.dv[st.d]=true;save();sync();letter();
 });
 addEventListener('hashchange',()=>location.reload());
 route();
+sync();setInterval(()=>{if(document.visibilityState==='visible')sync()},15000);
+addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 }
 </script></body></html>
