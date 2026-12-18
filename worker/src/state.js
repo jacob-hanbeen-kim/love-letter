@@ -10,7 +10,17 @@ export const NOTICES = [ // [stage, departments at or past it, message]
 export const fresh = () => ({
   deps: TOK.map(() => ({taps: 0, tele: false, fails: 0, delivered: false, stage: 0,
     stageTime: [null, null, null, null], unlockSeq: 0, lastSeen: null})),
-  msg: null, shown: [], fin: false});
+  notes: [], nid: 0, shown: [], fin: false});
+
+// notices are kept as a history ({id, t, msg}, oldest first); state saved before that only had `msg`
+export function upgrade(S) {
+  if (!Array.isArray(S.notes)) S.notes = [];
+  if (!Number.isInteger(S.nid)) S.nid = 0;
+  delete S.msg;
+  return S;
+}
+
+const addNote = (S, msg, now) => S.notes.push({id: ++S.nid, t: now, msg});
 
 const allDone = S => S.deps.every(d => d.stage >= 3);
 
@@ -19,7 +29,7 @@ function setStage(S, d, v, now) {
   D.stage = Math.max(0, Math.min(3, v));
   if (D.stage > 0 && !D.stageTime[D.stage]) D.stageTime[D.stage] = now;
   NOTICES.forEach(([s, c, m], k) => {
-    if (!S.shown.includes(k) && S.deps.filter(x => x.stage >= s).length >= c) { S.shown.push(k); S.msg = m; }
+    if (!S.shown.includes(k) && S.deps.filter(x => x.stage >= s).length >= c) { S.shown.push(k); addNote(S, m, now); }
   });
   if (!was && allDone(S)) S.fin = true; // only on the transition, so staff can close the ending
 }
@@ -46,7 +56,14 @@ export function action(S, b, now) {
     case 'unlock':
       if (!okDep(b.d)) return {error: 'bad'};
       S.deps[b.d].unlockSeq++; S.deps[b.d].fails = 0; break;
-    case 'notice': S.msg = String(b.msg || '').slice(0, 200) || S.msg; break;
+    case 'notice': {
+      const m = String(b.msg || '').trim().slice(0, 200);
+      if (!m) return {error: 'empty'};
+      addNote(S, m, now); break;
+    }
+    case 'delnote':
+      if (!Number.isInteger(b.id)) return {error: 'bad'};
+      S.notes = S.notes.filter(n => n.id !== b.id); break;
     case 'fin': S.fin = !!b.on; break;
     case 'reset': Object.assign(S, fresh()); break;
     default: return {error: 'type'};
@@ -54,4 +71,4 @@ export function action(S, b, now) {
   return {ok: true};
 }
 
-export const board = S => ({stages: S.deps.map(d => d.stage), stageTimes: S.deps.map(d => d.stageTime), msg: S.msg, fin: S.fin});
+export const board = S => ({stages: S.deps.map(d => d.stage), stageTimes: S.deps.map(d => d.stageTime), notes: S.notes, fin: S.fin});

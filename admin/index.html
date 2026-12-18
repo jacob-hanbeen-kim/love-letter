@@ -29,6 +29,11 @@ input{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--brass
 .c.lk .un{background:var(--red);color:#fff}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .row>*{flex:1 1 140px}
+#hist{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+#hist li{display:flex;gap:10px;align-items:center;background:#2c2018;border-radius:10px;padding:6px 6px 6px 12px}
+#hist time{font:700 13px monospace;color:var(--brass)}
+#hist span{flex:1;word-break:keep-all}
+#hist button{min-height:36px;font-size:13px}
 #err{color:#ff9b8f;min-height:22px;margin-top:10px}
 </style></head><body><main>
 <h1>사랑우체국 본부</h1>
@@ -37,6 +42,7 @@ input{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--brass
 <section id="app" hidden>
 <div class="grid" id="cards"></div>
 <div class="row"><input id="msg" placeholder="공지 (예: 5분 남았습니다)"><button class="p" id="send">공지 띄우기</button></div>
+<ul id="hist"></ul>
 <div class="row"><button id="finOn">엔딩 화면</button><button id="finOff">엔딩 닫기</button><button class="warn" id="reset">전체 초기화</button></div>
 <div class="row" id="confirm" hidden><b style="flex-basis:100%">정말 모든 기록을 지울까요? 되돌릴 수 없습니다.</b><button class="warn" id="yes">네, 초기화</button><button id="no">취소</button></div>
 </section>
@@ -58,7 +64,10 @@ function draw(S){$('cards').innerHTML=S.deps.map((d,i)=>{const lk=d.fails>=MAXF;
   +'<div class="stg"><button data-a="stage" data-i="'+i+'" data-v="'+(d.stage-1)+'" aria-label="이전 단계">◀</button><b>'+d.stage+' · '+STAT[d.stage]+'</b><button class="p" data-a="stage" data-i="'+i+'" data-v="'+(d.stage+1)+'">다음 ▶</button></div>'
   +'<div class="info"><span>두드림 '+d.taps+' / '+GOAL+'</span><span>'+(d.tele?'✉ 전보 도착':'✉ 전보 전')+'</span><span>실패 '+d.fails+'/'+MAXF+'</span>'+(d.delivered?'<span>편지 배달됨</span>':'')+'</div>'
   +'<div class="seen'+(!d.lastSeen||S.now-d.lastSeen>120000?' old':'')+'">마지막 연락 '+ago(d.lastSeen,S.now)+'</div>'
-  +'<button class="un" data-a="unlock" data-i="'+i+'">잠금 풀기</button></div>'}).join('')}
+  +'<button class="un" data-a="unlock" data-i="'+i+'">잠금 풀기</button></div>'}).join('');
+  const ul=$('hist');ul.textContent='';const hm=t=>new Date(t).toTimeString().slice(0,5);
+  for(const n of S.notes.slice().reverse()){const li=document.createElement('li'),t=document.createElement('time'),m=document.createElement('span'),b=document.createElement('button');
+    t.textContent=hm(n.t);m.textContent=n.msg;b.textContent='삭제';b.dataset.id=n.id;b.setAttribute('aria-label','공지 삭제: '+n.msg);li.append(t,m,b);ul.append(li)}}
 async function refresh(){if(!pass)return;try{const r=await call('/admin/state');if(r.status===401)return logout('번호가 다릅니다');if(!r.ok)throw 0;
   const S=await r.json();try{sessionStorage.setItem('lpAdmin',pass)}catch(e){}$('bar').hidden=true;$('login').hidden=true;$('app').hidden=false;draw(S)}
   catch(e){if(!$('app').hidden)$('bar').hidden=false;else $('err').textContent='서버에 연결할 수 없습니다'}}
@@ -68,6 +77,7 @@ $('go').onclick=()=>{pass=$('pass').value;$('pass').value='';$('err').textConten
 $('pass').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
 $('cards').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const d=+b.dataset.i;act(b.dataset.a==='stage'?{type:'stage',d,v:+b.dataset.v}:{type:'unlock',d})});
 $('send').onclick=()=>{const m=$('msg').value.trim();if(!m)return;act({type:'notice',msg:m}).then(ok=>{if(ok)$('msg').value=''})};
+$('hist').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)act({type:'delnote',id:+b.dataset.id})});
 $('finOn').onclick=()=>act({type:'fin',on:true});
 $('finOff').onclick=()=>act({type:'fin',on:false});
 $('reset').onclick=()=>{$('confirm').hidden=false};

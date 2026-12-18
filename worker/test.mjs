@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {fresh, report, action, board, TOK} from './src/state.js';
+import {fresh, report, action, board, upgrade, TOK} from './src/state.js';
 
 let S = fresh();
 assert.deepEqual(report(S, {tok: 'nope'}, 1), {error: 'tok'});
@@ -26,21 +26,31 @@ assert.deepEqual(action(S, {type: 'unlock', d: 2}, 9), {ok: true});
 assert.equal(S.deps[2].unlockSeq, 1); assert.equal(S.deps[2].fails, 0);
 assert.deepEqual(report(S, {tok: TOK[2]}, 10), {unlockSeq: 1});
 
-S = fresh(); // notices fire once
+S = fresh(); // notices: history with ids, auto rules fire once, manual + delete
 action(S, {type: 'stage', d: 0, v: 1}, 1); action(S, {type: 'stage', d: 1, v: 1}, 1);
-assert.equal(S.msg, null);
-action(S, {type: 'stage', d: 2, v: 1}, 1);
-assert.match(S.msg, /결재/);
-action(S, {type: 'notice', msg: '수동'}, 2);
-action(S, {type: 'stage', d: 3, v: 1}, 2);
-assert.equal(S.msg, '수동'); assert.deepEqual(S.shown, [0]);
+assert.deepEqual(S.notes, []);
+action(S, {type: 'stage', d: 2, v: 1}, 5);
+assert.equal(S.notes.length, 1); assert.match(S.notes[0].msg, /결재/); assert.equal(S.notes[0].t, 5);
+assert.deepEqual(action(S, {type: 'notice', msg: '  수동  '}, 6), {ok: true});
+assert.ok(action(S, {type: 'notice', msg: '   '}, 6).error, 'empty notice rejected');
+action(S, {type: 'stage', d: 3, v: 1}, 7);
+assert.deepEqual(S.notes.map(n => n.msg).slice(1), ['수동'], 'fired rule does not refire');
+assert.deepEqual(S.notes.map(n => n.id), [1, 2]);
+assert.deepEqual(action(S, {type: 'delnote', id: 1}, 8), {ok: true});
+assert.deepEqual(S.notes.map(n => n.id), [2]);
+action(S, {type: 'notice', msg: '다음'}, 9);
+assert.equal(S.notes.at(-1).id, 3, 'ids never reused');
+assert.ok(action(S, {type: 'delnote', id: 'x'}, 9).error);
+assert.deepEqual(board(S).notes, S.notes);
+const old = {deps: fresh().deps, msg: '옛 공지', shown: [], fin: false}; // state saved before notes existed
+upgrade(old); assert.deepEqual(old.notes, []); assert.equal(old.nid, 0); assert.equal('msg' in old, false);
 
 S = fresh(); // ending: auto on transition to all-done, can be closed
 for (let d = 0; d < 10; d++) action(S, {type: 'stage', d, v: 3}, 1);
 assert.equal(S.fin, true);
 action(S, {type: 'fin', on: false}, 2); action(S, {type: 'stage', d: 0, v: 3}, 3);
 assert.equal(S.fin, false);
-assert.deepEqual(Object.keys(board(S)).sort(), ['fin', 'msg', 'stageTimes', 'stages']);
+assert.deepEqual(Object.keys(board(S)).sort(), ['fin', 'notes', 'stageTimes', 'stages']);
 action(S, {type: 'reset'}, 4); assert.deepEqual(S, fresh());
 console.log('unit ok');
 
@@ -60,6 +70,9 @@ if (B) {
   assert.equal((await f('/report', {method: 'POST', body: 'not json'})).status, 400);
   const b = await (await f('/board')).json();
   assert.equal(b.stages[4], 2); assert.equal(b.deps, undefined);
+  r = await f('/admin/action', {method: 'POST', headers: A, body: JSON.stringify({type: 'notice', msg: '힌트'})});
+  assert.equal(r.status, 200);
+  assert.equal((await (await f('/board')).json()).notes.at(-1).msg, '힌트');
   const s = await (await f('/admin/state', {headers: A})).json();
   assert.equal(s.deps[4].taps, 7); assert.ok(s.now);
   r = await f('/admin/action', {method: 'OPTIONS', headers: {'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type'}});

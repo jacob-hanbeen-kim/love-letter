@@ -1,9 +1,9 @@
 import {DurableObject} from 'cloudflare:workers';
-import {fresh, report, action, board} from './state.js';
+import {fresh, report, action, board, upgrade} from './state.js';
 
 // ponytail: one Durable Object holds all state as a single JSON doc; fine for 10 departments
 export class Store extends DurableObject {
-  async load() { return (await this.ctx.storage.get('S')) || fresh(); }
+  async load() { return upgrade((await this.ctx.storage.get('S')) || fresh()); }
   async read() { return this.load(); }
   async run(kind, body, now) {
     const S = await this.load();

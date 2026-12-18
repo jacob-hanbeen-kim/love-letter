@@ -8,7 +8,9 @@
 :root{--ink:#2b1d14;--paper:#f6ecd8;--wood:#3a281c;--brass:#d6a64f;--red:#b8574a;--blue:#4f6c8e;--glow:#ffd77a}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#1f1510;color:var(--paper);font-family:"Noto Sans KR","Apple SD Gothic Neo",sans-serif}
-.wrap{display:grid;grid-template-rows:auto auto 1fr auto;height:100vh;padding:2.2vh 2.6vw;gap:1.8vh}
+.layout{display:grid;grid-template-columns:minmax(240px,25vw) 1fr;height:100vh}
+.wrap{display:grid;grid-template-rows:auto auto 1fr;height:100vh;min-height:0;padding:2.2vh 2.6vw 2.2vh 1.6vw;gap:1.8vh}
+[hidden]{display:none!important}
 header{display:flex;align-items:baseline;justify-content:space-between}
 h1{margin:0;font-size:3.6vh;letter-spacing:.04em}
 h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;margin-bottom:.4vh}
@@ -36,9 +38,23 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 .stat{font:700 1.9vh sans-serif;margin-top:.7vh;color:var(--blue)}
 .stat.fin{color:var(--red)}
 .time{font:1.4vh "Courier New",monospace;color:#8a7864}
-.ticker{background:#f6ecd8;color:var(--ink);border-radius:12px;padding:1.2vh 1.2vw;font-size:2.4vh;display:flex;gap:1vw;align-items:center;min-height:6.5vh}
-.ticker b{color:var(--red);white-space:nowrap}
-#notice{transition:opacity .5s}
+.notes{display:flex;flex-direction:column;min-height:0;padding:2.2vh 0 2.2vh 2vw}
+.notes h2{margin:0 0 1.4vh;font-size:2.6vh;color:var(--brass);letter-spacing:.1em}
+#notes{list-style:none;margin:0;padding:.4vh;overflow:auto;flex:1;display:flex;flex-direction:column;gap:1.2vh}
+#notes li{background:var(--paper);color:var(--ink);border-radius:12px;padding:1.4vh 1vw}
+#notes li:first-child{outline:.4vh solid var(--glow)}
+#notes li:nth-child(n+4){opacity:.72}
+#notes time{display:block;font:700 1.5vh "Courier New",monospace;color:var(--red)}
+#notes p{margin:.4vh 0 0;word-break:keep-all;font-size:2.2vh;line-height:1.4}
+.pop{position:fixed;inset:0;display:grid;place-items:center;background:rgba(20,12,8,.6);z-index:6;animation:fadein .35s}
+.pop .box{max-width:72vw;background:var(--paper);color:var(--ink);border:.8vh solid var(--brass);border-radius:18px;padding:5vh 4vw;text-align:center;box-shadow:0 2vh 6vh #000a;animation:popin .5s cubic-bezier(.2,1.4,.4,1)}
+.pop .box b{display:block;color:var(--red);font-size:2.6vh;letter-spacing:.2em;margin-bottom:2vh}
+.pop .box p{margin:0;word-break:keep-all;font:800 5vh/1.35 "Noto Sans KR","Apple SD Gothic Neo",sans-serif}
+.pop.out{animation:fadeout .6s forwards}
+@keyframes popin{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes fadein{from{opacity:0}}
+@keyframes fadeout{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.pop,.pop .box,.pop.out,.card.flash{animation:none}}
 .final{position:fixed;inset:0;background:rgba(20,12,8,.92);display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;z-index:5}
 .final.on{display:flex}
 .final h2{font-size:7vh;color:var(--glow);margin:0 0 2vh}
@@ -46,6 +62,8 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 </style>
 </head>
 <body>
+<div class="layout">
+<aside class="notes"><h2>본부 공지</h2><ul id="notes"></ul></aside>
 <div class="wrap">
 <header><h1><small>LOVE POST OFFICE · TRACKING</small>사랑우체국 배송 조회판</h1><div id="clock">--:--</div></header>
 <section class="village"><svg id="scene" viewBox="0 0 1000 150" preserveAspectRatio="xMidYMid meet" style="width:100%;height:16vh;display:block">
@@ -56,8 +74,9 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 <g id="van"><rect x="0" y="70" width="70" height="40" rx="6" fill="#b8574a" stroke="#1c120c" stroke-width="3"/><rect x="70" y="80" width="28" height="30" rx="5" fill="#d6a64f" stroke="#1c120c" stroke-width="3"/><rect x="76" y="85" width="16" height="11" fill="#f6ecd8"/><circle cx="18" cy="112" r="9" fill="#2b1d14"/><circle cx="80" cy="112" r="9" fill="#2b1d14"/><text x="35" y="96" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">LOVE</text></g>
 </svg><div id="prog" style="text-align:center;font-weight:800;font-size:2.4vh;color:#c9b48f;margin-top:.6vh"></div></section>
 <section class="board" id="board"></section>
-<section class="ticker"><b>본부 공지</b><span id="notice">모든 소포가 접수되었습니다. 배송을 시작하세요.</span></section>
 </div>
+</div>
+<div class="pop" id="pop" hidden role="alert"><div class="box"><b>본부 공지</b><p id="popmsg"></p></div></div>
 <div class="final" id="final"><h2>모든 편지가 배달되었습니다</h2><p>각 부서는 창립자의 마지막 기록을 들고 본부 앞으로 모이세요.</p></div>
 <div id="wait" hidden style="position:fixed;left:10px;bottom:6px;opacity:.45;font-size:1.6vh">연결 대기 중</div>
 <script>
@@ -68,8 +87,11 @@ const STAT=['접수','분류 완료','수신인 확인','배달 완료'];
 const API=(location.hostname==='localhost'&&new URLSearchParams(location.search).get('api'))||'https://love-letter-api.createmoa.workers.dev';
 const $=i=>document.getElementById(i);
 // last board from the server, cached so a refresh while offline still shows it
-let S={st:Array(10).fill(0),t:Array(10).fill(null).map(()=>[null,null,null,null]),msg:null,fin:false};
-try{const v=JSON.parse(localStorage.getItem('track2')||'null');if(v)S=v}catch(e){}
+let S={st:Array(10).fill(0),t:Array(10).fill(null).map(()=>[null,null,null,null]),notes:[],fin:false},cached=false;
+try{const v=JSON.parse(localStorage.getItem('track3')||'null');if(v&&Array.isArray(v.notes)){S=v;cached=true}}catch(e){}
+// pop-ups only for notices that arrive while the board is open (or since its last visit), never a replay of old ones
+const maxId=ns=>ns.reduce((m,n)=>Math.max(m,n.id),0);
+let seen=maxId(S.notes),primed=cached,queue=[],popping=false,notesKey='';
 const hm=d=>d?new Date(d).toTimeString().slice(0,5):'';
 let prev=null;
 function draw(){
@@ -79,12 +101,20 @@ function draw(){
   $('van').setAttribute('transform','translate('+(150+tot/30*560).toFixed(1)+',0)');
   document.querySelectorAll('#vill .vw').forEach((w,k)=>w.setAttribute('fill',k<Math.ceil(nDone/2.5)?'#ffd77a':'#4b5b6b'));
   $('prog').textContent='우체국 전체 배송 '+Math.round(tot/30*100)+'% · 배달 완료 '+nDone+' / 10 부서';
-  $('notice').textContent=S.msg||'모든 소포가 접수되었습니다. 배송을 시작하세요.';
+  drawNotes();
   $('final').classList.toggle('on',!!S.fin);
   prev=S.st.slice();
 }
+function drawNotes(){const key=JSON.stringify(S.notes);if(key===notesKey)return;notesKey=key;const ul=$('notes');ul.textContent='';
+  const list=S.notes.slice().reverse();
+  if(!list.length){const li=document.createElement('li');li.textContent='모든 소포가 접수되었습니다. 배송을 시작하세요.';ul.append(li);return}
+  for(const n of list){const li=document.createElement('li'),t=document.createElement('time'),p=document.createElement('p');t.textContent=hm(n.t);p.textContent=n.msg;li.append(t,p);ul.append(li)}}
+function pop(){if(popping||!queue.length)return;popping=true;const n=queue.shift();$('popmsg').textContent=n.msg;$('pop').classList.remove('out');$('pop').hidden=false;
+  setTimeout(()=>{$('pop').classList.add('out');setTimeout(()=>{$('pop').hidden=true;popping=false;pop()},600)},6000)}
 async function poll(){try{const r=await fetch(API+'/board',{signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});if(!r.ok)throw 0;const b=await r.json();
-  S={st:b.stages,t:b.stageTimes,msg:b.msg,fin:b.fin};try{localStorage.setItem('track2',JSON.stringify(S))}catch(e){}$('wait').hidden=true;draw()}catch(e){$('wait').hidden=false}}
+  const top=maxId(b.notes);if(!primed){seen=top;primed=true}else if(top<seen)seen=0; // top<seen: HQ reset everything
+  for(const n of b.notes)if(n.id>seen)queue.push(n);seen=Math.max(seen,top);
+  S={st:b.stages,t:b.stageTimes,notes:b.notes,fin:b.fin};try{localStorage.setItem('track3',JSON.stringify(S))}catch(e){}$('wait').hidden=true;draw();pop()}catch(e){$('wait').hidden=false}}
 setInterval(()=>{$('clock').textContent=new Date().toTimeString().slice(0,5)},1000);
 draw();poll();setInterval(poll,3000);
 }
