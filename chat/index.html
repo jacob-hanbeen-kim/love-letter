@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>사랑우체국 전신기</title>
+<style>
+:root{--ink:#3a2a1f;--soft:#8a7258;--paper:#f4ead8;--card:#fffaf0;--line:#d9c7a6;--rose:#b5523b;--lamp:#ffcf4a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+.app{max-width:520px;margin:0 auto;height:100%;display:flex;flex-direction:column}
+header{padding:14px 16px 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+header .t{font-size:18px;font-weight:700}
+header .s{font-size:12px;color:var(--soft)}
+#mute{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px}
+.lampbox{display:flex;flex-direction:column;align-items:center;padding:14px 0 10px;border-bottom:1px solid var(--line)}
+#lamp{width:92px;height:92px;border-radius:50%;background:#e7dcc6;border:6px solid #cbb894;transition:background .03s,box-shadow .03s}
+#lamp.on{background:var(--lamp);box-shadow:0 0 34px 10px rgba(255,200,60,.75)}
+#status{margin-top:8px;font-size:13px;color:var(--soft);min-height:18px}
+#log{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:92%;padding:10px 13px;border-radius:16px;font-size:15px;line-height:1.5}
+.me{align-self:flex-end;background:#e9dcc2;border-bottom-right-radius:4px;font-weight:700;letter-spacing:.06em}
+.hq{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.who{font-size:11px;color:var(--soft);margin-bottom:4px;font-weight:400;letter-spacing:0}
+.code{display:flex;flex-direction:column;gap:9px}
+.word{display:flex;flex-wrap:wrap;gap:8px 13px;align-items:center;padding:3px 0}
+.word+.word{border-top:1px dashed var(--line);padding-top:9px}
+.let{display:flex;gap:3px;align-items:center}
+.d{width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.h{width:17px;height:6px;border-radius:3px;background:var(--ink)}
+.hint{font-size:12px;color:var(--soft);text-align:center;padding:2px 0 6px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px 16px;border-top:1px solid var(--line);background:var(--paper)}
+.btns button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:13px 6px;font-size:14px;font-weight:700;letter-spacing:.04em}
+.btns button:disabled{opacity:.4}
+.btns button:active:not(:disabled){background:#efe2c8}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div><div class="t">사랑우체국 전신기</div><div class="s">본부와 교신 · 매뉴얼 제3장</div></div>
+    <button id="mute" type="button">소리 켬</button>
+  </header>
+  <div class="lampbox">
+    <div id="lamp" aria-label="전신 전구"></div>
+    <div id="status">전보를 골라 보내세요</div>
+  </div>
+  <div id="log" aria-live="polite"></div>
+  <div class="hint">보낸 전보는 글자로, 본부 답장은 부호로만 남습니다</div>
+  <div class="btns" id="btns"></div>
+</div>
+<script>
+const MSGS = [{"label": "SEND STAMP", "send": "--.-/-.-/-..-/.-. --.-/-.../-.--/.--./..", "reply": "--.-/-.../-.--/.--./.. -.../.---/-.- -.-/-..-/--../-.-/.-/.--/../-.-"}, {"label": "PRIORITY", "send": ".././-/.--/./-/-.../..-.", "reply": "..-/-/./--.-/-... ..../.-/-.--/--.-/--.- .--/-..-/.-/..-."}, {"label": "EXPRESS MAIL", "send": "-.-/-../.././-.-/--.-/--.- .--./-.--/-/.-", "reply": ".-./-.-/.-/-/--../-.-/./-.-/.-. --./..-. -..-/.--/.--/-..-"}, {"label": "TRACK SHIPPING", "send": "-..././-.--/..../.-.. --.-/.---/-/../../-/-..-/-.", "reply": "..-./.--/...-/. --./.--/-.. -/--.- .--/-..- -.../.---/-.- .../-.--/..-."}, {"label": "RETURN TO SENDER", "send": "./-.-/-.../...-/./-..- -.../.-- --.-/-.-/-..-/.-./-.-/.", "reply": "..././.--/-..-/-. -.--/.-./.-././-.-/--.-/--.-"}, {"label": "HOLD MAIL", "send": ".---/.--/.-/.-. .--./-.--/-/.-", "reply": ".../-.- .../-/.-/.- .-../-.-/-.-/.. -/-... --.-/-.--/..-/-.-"}];
+const UNIT = 150, FAST = 45;
+const lamp = document.getElementById('lamp'), stat = document.getElementById('status'),
+      log = document.getElementById('log'), btns = document.getElementById('btns'), muteBtn = document.getElementById('mute');
+let ctx = null, muted = false, busy = false, osc = null, gain = null;
+const KEY = 'll_chat_log_v1';
+let hist = [];
+try { hist = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { hist = []; }
+
+function audio() {
+  if (ctx) return;
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    osc = ctx.createOscillator(); gain = ctx.createGain();
+    osc.frequency.value = 640; osc.type = 'sine'; gain.gain.value = 0;
+    osc.connect(gain); gain.connect(ctx.destination); osc.start();
+  } catch (e) { ctx = null; }
+}
+function tone(on) {
+  lamp.classList.toggle('on', on);
+  if (ctx && gain) gain.gain.setTargetAtTime(on && !muted ? 0.25 : 0, ctx.currentTime, 0.004);
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function play(code, u) {
+  const words = code.split(' ');
+  for (let wi = 0; wi < words.length; wi++) {
+    const letters = words[wi].split('/');
+    for (let li = 0; li < letters.length; li++) {
+      const sym = letters[li];
+      for (let si = 0; si < sym.length; si++) {
+        tone(true); await wait((sym[si] === '.' ? 1 : 3) * u);
+        tone(false); if (si < sym.length - 1) await wait(u);
+      }
+      if (li < letters.length - 1) await wait(3 * u);
+    }
+    if (wi < words.length - 1) await wait(7 * u);
+  }
+}
+function codeEl(code) {
+  const box = document.createElement('div'); box.className = 'code';
+  code.split(' ').forEach(w => {
+    const we = document.createElement('div'); we.className = 'word';
+    w.split('/').forEach(l => {
+      const le = document.createElement('div'); le.className = 'let';
+      for (const s of l) { const e = document.createElement('div'); e.className = s === '.' ? 'd' : 'h'; le.appendChild(e); }
+      we.appendChild(le);
+    });
+    box.appendChild(we);
+  });
+  return box;
+}
+function add(kind, i) {
+  const m = document.createElement('div'); m.className = 'msg ' + kind;
+  const who = document.createElement('div'); who.className = 'who';
+  who.textContent = kind === 'me' ? '우리 부서 → 본부' : '본부 → 우리 부서';
+  m.appendChild(who);
+  if (kind === 'me') m.appendChild(document.createTextNode(MSGS[i].label));
+  else m.appendChild(codeEl(MSGS[i].reply));
+  log.appendChild(m); log.scrollTop = log.scrollHeight;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(hist)); } catch (e) {} }
+function setBtns(dis) { btns.querySelectorAll('button').forEach(b => b.disabled = dis); }
+
+async function send(i) {
+  if (busy) return; busy = true; audio(); if (ctx && ctx.state === 'suspended') ctx.resume();
+  setBtns(true);
+  add('me', i); hist.push(['me', i]); save();
+  stat.textContent = '송신 중… 전구를 잘 보세요';
+  await wait(600); await play(MSGS[i].send, UNIT);
+  stat.textContent = '본부 응답 대기…'; await wait(1400);
+  stat.textContent = '수신 중';
+  add('hq', i); hist.push(['hq', i]); save();
+  await play(MSGS[i].reply, FAST);
+  stat.textContent = '전보를 골라 보내세요';
+  setBtns(false); busy = false;
+}
+MSGS.forEach((m, i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = m.label;
+  b.addEventListener('click', () => send(i)); btns.appendChild(b);
+});
+hist.forEach(([k, i]) => { if (MSGS[i]) add(k, i); });
+muteBtn.addEventListener('click', () => { muted = !muted; muteBtn.textContent = muted ? '소리 끔' : '소리 켬'; });
+</script>
+</body>
+</html>
