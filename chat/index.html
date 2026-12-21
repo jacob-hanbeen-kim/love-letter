@@ -29,9 +29,16 @@ header .s{font-size:12px;color:var(--soft)}
 .d{width:6px;height:6px;border-radius:50%;background:var(--ink)}
 .h{width:17px;height:6px;border-radius:3px;background:var(--ink)}
 .hint{font-size:12px;color:var(--soft);text-align:center;padding:2px 0 6px}
-.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px 16px;border-top:1px solid var(--line);background:var(--paper)}
-.btns button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:13px 6px;font-size:14px;font-weight:700;letter-spacing:.04em}
+.btns{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:10px 12px 16px;border-top:1px solid var(--line);background:var(--paper)}
+.btns button{grid-column:span 3;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:13px 6px;font-size:14px;font-weight:700;letter-spacing:.04em}
+.btns button.short{grid-column:span 2}
 .btns button:disabled{opacity:.4}
+.lt{display:inline-block;padding:0 1px;border-bottom:3px solid transparent;transition:color .1s,border-color .1s}
+.lt.cur{color:var(--rose);border-bottom-color:var(--lamp);text-shadow:0 0 8px rgba(255,200,60,.9)}
+.lt.done{color:#9c8569}
+.let.cur{background:rgba(255,207,74,.55);border-radius:6px;box-shadow:0 0 0 4px rgba(255,207,74,.55)}
+.again{display:block;margin-top:6px;border:none;background:none;color:var(--soft);font-size:12px;padding:0;text-decoration:underline}
+.again:disabled{opacity:.35}
 .btns button:active:not(:disabled){background:#efe2c8}
 </style>
 </head>
@@ -46,16 +53,16 @@ header .s{font-size:12px;color:var(--soft)}
     <div id="status">전보를 골라 보내세요</div>
   </div>
   <div id="log" aria-live="polite"></div>
-  <div class="hint">보낸 전보는 글자로, 본부 답장은 부호로만 남습니다</div>
+  <div class="hint">짧은 전보부터 보내 보세요 · 답장은 부호로만 옵니다</div>
   <div class="btns" id="btns"></div>
 </div>
 <script>
-const MSGS = [{"label": "SEND STAMP", "send": "--.-/-.-/-..-/.-. --.-/-.../-.--/.--./..", "reply": "--.-/-.../-.--/.--./.. -.../.---/-.- -.-/-..-/--../-.-/.-/.--/../-.-"}, {"label": "PRIORITY", "send": ".././-/.--/./-/-.../..-.", "reply": "..-/-/./--.-/-... ..../.-/-.--/--.-/--.- .--/-..-/.-/..-."}, {"label": "EXPRESS MAIL", "send": "-.-/-../.././-.-/--.-/--.- .--./-.--/-/.-", "reply": ".-./-.-/.-/-/--../-.-/./-.-/.-. --./..-. -..-/.--/.--/-..-"}, {"label": "TRACK SHIPPING", "send": "-..././-.--/..../.-.. --.-/.---/-/../../-/-..-/-.", "reply": "..-./.--/...-/. --./.--/-.. -/--.- .--/-..- -.../.---/-.- .../-.--/..-."}, {"label": "RETURN TO SENDER", "send": "./-.-/-.../...-/./-..- -.../.-- --.-/-.-/-..-/.-./-.-/.", "reply": "..././.--/-..-/-. -.--/.-./.-././-.-/--.-/--.-"}, {"label": "HOLD MAIL", "send": ".---/.--/.-/.-. .--./-.--/-/.-", "reply": ".../-.- .../-/.-/.- .-../-.-/-.-/.. -/-... --.-/-.--/..-/-.-"}];
-const UNIT = 150, FAST = 45;
+const MSGS = [{"label": "HELLO", "send": ".---/-.-/.-/.-/.--", "reply": ".---/-"}, {"label": "THANKS", "send": "-.../.---/-.--/-..-/.-../--.-", "reply": "--./..-./-.- -..-/.--/..."}, {"label": "COST", "send": "..../.--/--.-/-...", "reply": "..-/-/--../-.- ..../-.-/-..-/-.../--.-"}, {"label": "SEND STAMP", "send": "--.-/-.-/-..-/.-. --.-/-.../-.--/.--./..", "reply": "--.-/-.../-.--/.--./.. -.../.---/-.- -.-/-..-/--../-.-/.-/.--/../-.-"}, {"label": "PRIORITY", "send": ".././-/.--/./-/-.../..-.", "reply": "..-/-/./--.-/-... ..../.-/-.--/--.-/--.- .--/-..-/.-/..-."}, {"label": "EXPRESS MAIL", "send": "-.-/-../.././-.-/--.-/--.- .--./-.--/-/.-", "reply": ".-./-.-/.-/-/--../-.-/./-.-/.-. --./..-. -..-/.--/.--/-..-"}, {"label": "TRACK SHIPPING", "send": "-..././-.--/..../.-.. --.-/.---/-/../../-/-..-/-.", "reply": "..-./.--/...-/. --./.--/-.. -/--.- .--/-..- -.../.---/-.- .../-.--/..-."}, {"label": "RETURN TO SENDER", "send": "./-.-/-.../...-/./-..- -.../.-- --.-/-.-/-..-/.-./-.-/.", "reply": "..././.--/-..-/-. -.--/.-./.-././-.-/--.-/--.-"}, {"label": "HOLD MAIL", "send": ".---/.--/.-/.-. .--./-.--/-/.-", "reply": ".../-.- .../-/.-/.- .-../-.-/-.-/.. -/-... --.-/-.--/..-/-.-"}];
+const UNIT = 160, REPLY = 110;  // dot 1, dash 4, gap in letter 1, between letters 4, between words 9
 const lamp = document.getElementById('lamp'), stat = document.getElementById('status'),
       log = document.getElementById('log'), btns = document.getElementById('btns'), muteBtn = document.getElementById('mute');
 let ctx = null, muted = false, busy = false, osc = null, gain = null;
-const KEY = 'll_chat_log_v1';
+const KEY = 'll_chat_log_v2';
 let hist = [];
 try { hist = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { hist = []; }
 
@@ -73,20 +80,27 @@ function tone(on) {
   if (ctx && gain) gain.gain.setTargetAtTime(on && !muted ? 0.25 : 0, ctx.currentTime, 0.004);
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
-async function play(code, u) {
-  const words = code.split(' ');
+async function play(code, u, marks) {
+  const words = code.split(' '); let k = 0;
+  marks = marks || [];
+  marks.forEach(e => e.classList.remove('cur', 'done'));
   for (let wi = 0; wi < words.length; wi++) {
     const letters = words[wi].split('/');
     for (let li = 0; li < letters.length; li++) {
-      const sym = letters[li];
+      const sym = letters[li], mk = marks[k];
+      if (mk) mk.classList.add('cur');
       for (let si = 0; si < sym.length; si++) {
-        tone(true); await wait((sym[si] === '.' ? 1 : 3) * u);
+        tone(true); await wait((sym[si] === '.' ? 1 : 4) * u);
         tone(false); if (si < sym.length - 1) await wait(u);
       }
-      if (li < letters.length - 1) await wait(3 * u);
+      if (mk) { mk.classList.remove('cur'); mk.classList.add('done'); }
+      k++;
+      if (li < letters.length - 1) await wait(4 * u);
     }
-    if (wi < words.length - 1) await wait(7 * u);
+    if (wi < words.length - 1) await wait(9 * u);
   }
+  await wait(300);
+  marks.forEach(e => e.classList.remove('done'));
 }
 function codeEl(code) {
   const box = document.createElement('div'); box.className = 'code';
@@ -106,28 +120,49 @@ function add(kind, i) {
   const who = document.createElement('div'); who.className = 'who';
   who.textContent = kind === 'me' ? '우리 부서 → 본부' : '본부 → 우리 부서';
   m.appendChild(who);
-  if (kind === 'me') m.appendChild(document.createTextNode(MSGS[i].label));
-  else m.appendChild(codeEl(MSGS[i].reply));
+  let marks = [];
+  if (kind === 'me') {
+    const t = document.createElement('div');
+    for (const ch of MSGS[i].label) {
+      if (ch === ' ') { t.appendChild(document.createTextNode('\u00a0\u00a0')); continue; }
+      const sp = document.createElement('span'); sp.className = 'lt'; sp.textContent = ch; t.appendChild(sp); marks.push(sp);
+    }
+    m.appendChild(t);
+  } else {
+    const c = codeEl(MSGS[i].reply); m.appendChild(c); marks = Array.from(c.querySelectorAll('.let'));
+  }
+  const again = document.createElement('button'); again.type = 'button'; again.className = 'again'; again.textContent = '↻ 다시 듣기';
+  again.addEventListener('click', () => replay(kind, i, marks));
+  m.appendChild(again);
   log.appendChild(m); log.scrollTop = log.scrollHeight;
+  return marks;
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(hist)); } catch (e) {} }
-function setBtns(dis) { btns.querySelectorAll('button').forEach(b => b.disabled = dis); }
+function setBtns(dis) { document.querySelectorAll('.btns button, .again').forEach(b => b.disabled = dis); }
+function start() { audio(); if (ctx && ctx.state === 'suspended') ctx.resume(); }
+async function replay(kind, i, marks) {
+  if (busy) return; busy = true; start(); setBtns(true);
+  stat.textContent = kind === 'me' ? '다시 송신 중… 밑줄이 지금 글자' : '다시 수신 중';
+  await wait(300);
+  await play(kind === 'me' ? MSGS[i].send : MSGS[i].reply, kind === 'me' ? UNIT : REPLY, marks);
+  stat.textContent = '전보를 골라 보내세요'; setBtns(false); busy = false;
+}
 
 async function send(i) {
-  if (busy) return; busy = true; audio(); if (ctx && ctx.state === 'suspended') ctx.resume();
+  if (busy) return; busy = true; start();
   setBtns(true);
-  add('me', i); hist.push(['me', i]); save();
-  stat.textContent = '송신 중… 전구를 잘 보세요';
-  await wait(600); await play(MSGS[i].send, UNIT);
+  const mk = add('me', i); hist.push(['me', i]); save();
+  stat.textContent = '송신 중… 밑줄이 지금 깜박이는 글자';
+  await wait(600); await play(MSGS[i].send, UNIT, mk);
   stat.textContent = '본부 응답 대기…'; await wait(1400);
   stat.textContent = '수신 중';
-  add('hq', i); hist.push(['hq', i]); save();
-  await play(MSGS[i].reply, FAST);
+  const rk = add('hq', i); hist.push(['hq', i]); save();
+  await play(MSGS[i].reply, REPLY, rk);
   stat.textContent = '전보를 골라 보내세요';
   setBtns(false); busy = false;
 }
 MSGS.forEach((m, i) => {
-  const b = document.createElement('button'); b.type = 'button'; b.textContent = m.label;
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = m.label; if (m.label.length <= 6) b.className = 'short';
   b.addEventListener('click', () => send(i)); btns.appendChild(b);
 });
 hist.forEach(([k, i]) => { if (MSGS[i]) add(k, i); });
