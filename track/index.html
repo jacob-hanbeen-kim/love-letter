@@ -58,7 +58,8 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 .final{position:fixed;inset:0;background:rgba(20,12,8,.92);display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;z-index:5}
 .final.on{display:flex}
 .final h2{font-size:7vh;color:var(--glow);margin:0 0 2vh}
-.final p{font-size:3vh}
+.final p{font-size:3.4vh}
+.final.on h2{animation:popin .8s cubic-bezier(.2,1.4,.4,1)}
 </style>
 </head>
 <body>
@@ -77,7 +78,7 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 </div>
 </div>
 <div class="pop" id="pop" hidden role="alert"><div class="box"><b>본부 공지</b><p id="popmsg"></p></div></div>
-<div class="final" id="final"><h2>모든 편지가 배달되었습니다</h2><p>각 부서는 창립자의 마지막 기록을 들고 본부 앞으로 모이세요.</p></div>
+<div class="final" id="final"><div style="font-size:12vh;line-height:1">💌</div><h2>모든 편지가 배달되었습니다</h2><p>배달 끝! 모든 부서는 앞쪽 편지 보드 앞으로 모이세요.</p></div>
 <div id="wait" hidden style="position:fixed;left:10px;bottom:6px;opacity:.45;font-size:1.6vh">연결 대기 중</div>
 <script>
 {
@@ -102,7 +103,7 @@ function draw(){
   document.querySelectorAll('#vill .vw').forEach((w,k)=>w.setAttribute('fill',k<Math.ceil(nDone/2.5)?'#ffd77a':'#4b5b6b'));
   $('prog').textContent='우체국 전체 배송 '+Math.round(tot/30*100)+'% · 배달 완료 '+nDone+' / 10 부서';
   drawNotes();
-  $('final').classList.toggle('on',!!S.fin);
+  $('final').classList.toggle('on',!!S.fin||nDone===10);
   prev=S.st.slice();
 }
 function drawNotes(){const key=JSON.stringify(S.notes);if(key===notesKey)return;notesKey=key;const ul=$('notes');ul.textContent='';

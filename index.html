@@ -54,7 +54,7 @@ section{display:none}
 <h2>전보</h2>
 <div class="meta"><span id="to"></span><span>단서 5</span></div>
 <div class="msg" id="msg"></div>
-<div class="foot">두뇌1반에게 보여 주세요. 수신인의 집과 이름을 찾았다면 아래에서 편지를 배달하세요.</div></div>
+<div class="foot">지도 담당에게 보여 주세요. 수신인의 집과 이름을 찾았다면 아래에서 편지를 배달하세요.</div></div>
 <button class="btn go" id="goDeliver">편지 배달하러 가기</button>
 </section>
 <style>
@@ -92,7 +92,7 @@ label{display:block;font-weight:800;margin-bottom:6px}
 .hq{margin-top:14px;text-align:center;font-size:14px;opacity:.8}
 </style>
 <section id="read">
-<div class="letter"><div class="stamp">배달<br>완료</div><div class="post"><span id="pmark"></span></div>
+<div class="letter"><div class="stamp">배달<br>완료</div>
 <div class="meta"><span id="route"></span></div>
 <div class="body" id="lbody"></div>
 <div class="sign">— 창립자</div></div>
@@ -136,7 +136,7 @@ $('houses').innerHTML=Array.from({length:10},(_,i)=>'<button class="house" aria-
 const n=()=>st.n[st.d]||0;
 const draw=()=>{const v=n();$('cnt').textContent=v;$('fill').style.width=(v/25)+'%';$('dots').textContent=Array.from({length:24},(_,k)=>(v+k)%3?'·':'−').join('')};
 const tele=()=>{$('to').textContent='수신: '+D[st.d][0];$('msg').textContent=dec(D[st.d][1]);show('done')};
-const letter=()=>{const r=st.read;r.text=open(r.h,r.name);if(!r.text){st.read=null;save();return show('deliver')}$('route').textContent=D[st.d][0]+' → '+r.h+'번지 '+r.name;$('lbody').textContent=r.text;$('pmark').innerHTML=PM.at(r.h-1);show('read')};
+const letter=()=>{const r=st.read;r.text=open(r.h,r.name);if(!r.text){st.read=null;save();return show('deliver')}$('route').textContent=D[st.d][0]+' → '+r.h+'번지 '+r.name;$('lbody').textContent=r.text;show('read')};
 const route=()=>{
   if(st.d<0)return show('pick');
   $('dname').textContent=D[st.d][0];
