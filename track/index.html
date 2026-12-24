@@ -75,7 +75,8 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 #outroBtn{margin-top:4vh;background:var(--brass);color:var(--ink);border:0;border-radius:14px;padding:1.4vh 2.4vw;font:800 2.8vh "Noto Sans KR","Apple SD Gothic Neo",sans-serif;cursor:pointer}
 #vp{position:fixed;inset:0;background:#000;z-index:20}
 #vp video{width:100%;height:100%;object-fit:contain;display:block}
-#skip{position:absolute;right:16px;bottom:14px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer}
+#vctl{position:absolute;right:16px;bottom:14px;display:flex;gap:8px}
+#vctl button{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer}
 #vdrop{position:fixed;inset:0;z-index:25;background:rgba(214,166,79,.25);border:6px dashed var(--brass);display:grid;place-items:center;font:800 4vh sans-serif;color:var(--paper);pointer-events:none}
 </style>
 </head>
@@ -101,7 +102,7 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 <div id="vtools"><span id="vmsg"></span><span id="vpick" hidden><button id="pickIn" type="button">인트로 영상 선택</button><button id="pickOut" type="button">아웃트로 영상 선택</button></span>
 <button id="vre" type="button" hidden>영상 다시 불러오기</button><button id="treset" type="button" hidden>⏱ 타이머 초기화</button><button id="vload" type="button">🎬 영상 준비</button><span id="vstat"></span>
 <input id="fAll" type="file" accept="video/*" multiple hidden><input id="fIn" type="file" accept="video/*" hidden><input id="fOut" type="file" accept="video/*" hidden></div>
-<div id="vp" hidden><video id="vid" playsinline preload="auto"></video><button id="skip" type="button" hidden>건너뛰기</button></div>
+<div id="vp" hidden><video id="vid" playsinline preload="auto"></video><div id="vctl" hidden><button id="vagain" type="button">⏮ 처음부터</button><button id="vpause" type="button">⏸ 멈춤</button><button id="skip" type="button">건너뛰기</button></div></div>
 <div id="vdrop" hidden>영상 파일을 여기에 놓으세요</div>
 <script>
 {
@@ -141,6 +142,8 @@ function pop(){if(popping||!queue.length)return;popping=true;const n=queue.shift
 async function poll(){try{const r=await fetch(API+'/board',{signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});if(!r.ok)throw 0;const b=await r.json();
   const top=maxId(b.notes);if(!primed){seen=top;primed=true}else if(top<seen)seen=0; // top<seen: HQ reset everything
   for(const n of b.notes)if(n.id>seen)queue.push(n);seen=Math.max(seen,top);
+  const ep=String(b.epoch||0),was=localStorage.getItem('trackEpoch');localStorage.setItem('trackEpoch',ep);
+  if(was!==null&&was!==ep){localStorage.removeItem('trackStart');dispatchEvent(new Event('ll-reset'))}
   S={st:b.stages,t:b.stageTimes,notes:b.notes,fin:b.fin};try{localStorage.setItem('track3',JSON.stringify(S))}catch(e){}$('wait').hidden=true;draw();pop()}catch(e){$('wait').hidden=false}}
 const tick=()=>{$('clock').textContent=hm(Date.now());const e=t0()?Math.max(0,Date.now()-t0()):0;$('elapsed').textContent=String(Math.floor(e/60000)).padStart(2,'0')+':'+String(Math.floor(e%60000/1000)).padStart(2,'0')};
 tick();setInterval(tick,1000);addEventListener('ll-start',()=>{tick();draw()});
@@ -201,19 +204,24 @@ function play(k,then){if(!V[k]){say(NAME[k]+' 영상을 먼저 선택해 주세�
   vid.play().catch(()=>{vid.controls=true}); // autoplay blocked: show controls so staff can press play
   return true;
 }
-function finish(){if(!playing)return;playing=false;vid.pause();vid.controls=false;vid.removeAttribute('src');vid.load();vp.hidden=true;$('skip').hidden=true;
+function finish(){if(!playing)return;playing=false;vid.pause();vid.controls=false;vid.removeAttribute('src');vid.load();vp.hidden=true;$('vctl').hidden=true;
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});const f=after;after=null;if(f)f()}
 vid.addEventListener('ended',finish);
 vid.addEventListener('error',()=>{if(playing&&vid.getAttribute('src')){finish();say('영상을 재생할 수 없습니다. 다른 파일을 골라 주세요')}});
 $('skip').onclick=finish;
-addEventListener('keydown',e=>{if(e.key==='Escape'&&playing)finish()});
+addEventListener('keydown',e=>{if(!playing)return;if(e.key==='Escape')finish();else if(e.key===' '){e.preventDefault();pause()}});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&playing)finish()}); // Esc in full screen exits it first
-vp.addEventListener('mousemove',()=>{$('skip').hidden=false;clearTimeout(hideT);hideT=setTimeout(()=>{$('skip').hidden=true},2000)});
+const ctl=()=>{$('vctl').hidden=false;clearTimeout(hideT);hideT=setTimeout(()=>{if(!vid.paused)$('vctl').hidden=true},2000)}; // stays up while paused
+vp.addEventListener('mousemove',ctl);
+const pause=()=>{if(vid.paused)vid.play().catch(()=>{});else vid.pause()};
+vid.addEventListener('play',()=>{$('vpause').textContent='⏸ 멈춤'});vid.addEventListener('pause',()=>{if(playing){$('vpause').textContent='▶ 재생';ctl()}});
+$('vagain').onclick=()=>{vid.currentTime=0;vid.play().catch(()=>{})};$('vpause').onclick=pause;
 // there was no start button before, so after the intro it simply goes away. 진행 시간 starts from 0 when the intro starts
 const started=()=>!!localStorage.getItem('trackStart');
 const showStart=()=>{$('start').hidden=started();$('treset').hidden=!started()};
 $('start').onclick=()=>{if(play('intro',()=>{$('start').hidden=true})){localStorage.setItem('trackStart',Date.now());$('treset').hidden=false;dispatchEvent(new Event('ll-start'))}};
-$('treset').onclick=()=>{if(!confirm('진행 시간을 0으로 되돌리고 시작 버튼을 다시 보이게 할까요?'))return;localStorage.removeItem('trackStart');showStart();dispatchEvent(new Event('ll-start'))};
+$('treset').onclick=()=>{if(!confirm('진행 시간을 00:00부터 다시 셀까요?'))return;localStorage.setItem('trackStart',Date.now());dispatchEvent(new Event('ll-start'))};
+addEventListener('ll-reset',()=>{showStart();dispatchEvent(new Event('ll-start'))}); // admin 전체 초기화: timer off, start button back
 showStart(); // after a refresh mid-game the timer keeps going and the start button stays hidden
 $('outroBtn').onclick=()=>play('outro',null); // the final overlay stays underneath, so ending returns to it
 stat();

@@ -10,13 +10,14 @@ export const NOTICES = [ // [stage, departments at or past it, message]
 export const fresh = () => ({
   deps: TOK.map(() => ({taps: 0, tele: false, fails: 0, delivered: false, stage: 0,
     stageTime: [null, null, null, null], unlockSeq: 0, skipSeq: 0, hint: null, hintSeq: 0, resetSeq: 0, skipWait: false, lastSeen: null})),
-  notes: [], nid: 0, shown: [], fin: false});
+  notes: [], nid: 0, shown: [], fin: false, epoch: 0});
 
 // notices are kept as a history ({id, t, msg}, oldest first); state saved before that only had `msg`
 export function upgrade(S) {
   if (!Array.isArray(S.notes)) S.notes = [];
   if (!Number.isInteger(S.nid)) S.nid = 0;
   delete S.msg;
+  if (!Number.isInteger(S.epoch)) S.epoch = 0;
   for (const d of S.deps) { if (!Number.isInteger(d.skipSeq)) d.skipSeq = 0; if (d.hint === undefined) d.hint = null; if (!Number.isInteger(d.hintSeq)) d.hintSeq = 0; if (!Number.isInteger(d.resetSeq)) d.resetSeq = 0; }
   return S;
 }
@@ -87,10 +88,10 @@ export function action(S, b, now, opts = {}) {
       if (D.stage === 2) { D.stage = 1; D.stageTime[2] = null; }
       break;
     }
-    case 'reset': Object.assign(S, fresh()); break;
+    case 'reset': { const epoch = (S.epoch || 0) + 1; Object.assign(S, fresh(), {epoch}); break; } // epoch tells the board to clear its timer
     default: return {error: 'type'};
   }
   return {ok: true};
 }
 
-export const board = S => ({stages: S.deps.map(d => d.stage), stageTimes: S.deps.map(d => d.stageTime), notes: S.notes, fin: S.fin});
+export const board = S => ({stages: S.deps.map(d => d.stage), stageTimes: S.deps.map(d => d.stageTime), notes: S.notes, fin: S.fin, epoch: S.epoch});

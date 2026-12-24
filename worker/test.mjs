@@ -59,6 +59,12 @@ assert.ok(action(S, {type: 'resetdep', d: 10}, 5).error);
 action(S, {type: 'skip', d: 4}, 6); assert.equal(S.deps[4].skipWait, true);
 report(S, {tok: TOK[4], taps: 2500, rs: 0}, 7); assert.equal(S.deps[4].skipWait, false, 'skip arrived');
 
+S = fresh(); // full reset bumps epoch so the board can clear its own timer
+assert.equal(board(S).epoch, 0);
+action(S, {type: 'reset'}, 1); action(S, {type: 'reset'}, 2);
+assert.equal(board(S).epoch, 2);
+const old3 = fresh(); delete old3.epoch; upgrade(old3); assert.equal(old3.epoch, 0);
+
 S = fresh(); // notices: history with ids, auto rules fire once, manual + delete
 action(S, {type: 'stage', d: 0, v: 1}, 1); action(S, {type: 'stage', d: 1, v: 1}, 1);
 assert.deepEqual(S.notes, []);
@@ -83,8 +89,8 @@ for (let d = 0; d < 10; d++) action(S, {type: 'stage', d, v: 3}, 1);
 assert.equal(S.fin, true);
 action(S, {type: 'fin', on: false}, 2); action(S, {type: 'stage', d: 0, v: 3}, 3);
 assert.equal(S.fin, false);
-assert.deepEqual(Object.keys(board(S)).sort(), ['fin', 'notes', 'stageTimes', 'stages']);
-action(S, {type: 'reset'}, 4); assert.deepEqual(S, fresh());
+assert.deepEqual(Object.keys(board(S)).sort(), ['epoch', 'fin', 'notes', 'stageTimes', 'stages']);
+action(S, {type: 'reset'}, 4); assert.deepEqual(S, {...fresh(), epoch: 1}, 'reset = fresh state, epoch bumped');
 console.log('unit ok');
 
 const B = process.env.BASE;
