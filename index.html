@@ -172,7 +172,7 @@ $('goDeliver').addEventListener('click',()=>{$('err').textContent='';show('deliv
 $('unlock').addEventListener('click',()=>{if($('ucode').value.trim()===dec(UNL[st.d])){st.f=st.f||{};st.f[st.d]=0;save();$('ucode').value='';$('err').textContent='잠금이 풀렸습니다';lockUI()}else{$('err').textContent='해제 번호가 다릅니다'}});
 $('toTele').addEventListener('click',tele);
 // staff panel: tap the department name 5 times quickly, then the staff passphrase (only its SHA-256 is stored here)
-let taps5=[];const SHASH='4b79692fef275036099c99b7941eb7e7bc5ee9cd3d7f691f3974713f77bd262e';
+let taps5=[];const SHASH='a1ca9ff8ee84ab2748f4e59b81bf9f07efd3d2abf5226706295d5a0021d64752';
 const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s.normalize('NFC'))))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const staffTap=()=>{const t=Date.now();taps5=taps5.filter(x=>t-x<2500);taps5.push(t);if(taps5.length>=5){taps5=[];$('staff').style.display='block';$('sp').value='';$('spin').style.display='block';$('sctl').style.display='none'}};
 $('dname').addEventListener('click',staffTap);$('shot').addEventListener('click',staffTap);
