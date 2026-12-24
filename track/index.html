@@ -14,7 +14,10 @@ html,body{margin:0;height:100%;background:#1f1510;color:var(--paper);font-family
 header{display:flex;align-items:baseline;justify-content:space-between}
 h1{margin:0;font-size:3.6vh;letter-spacing:.04em}
 h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;margin-bottom:.4vh}
-#clock{font:700 4.2vh "Courier New",monospace;color:var(--brass)}
+#clock,#elapsed{font:700 3.4vh "Courier New",monospace;color:var(--brass);text-align:right}
+.clk{display:grid;grid-template-columns:auto auto;gap:.2vh 1vw;align-items:baseline}
+.clk span{font-size:1.7vh;color:#c9b48f;letter-spacing:.1em;text-align:right}
+#elapsed{color:var(--glow)}
 .village{position:relative;background:linear-gradient(#2a1e16,#24190f);border:2px solid #4a3626;border-radius:14px;padding:1.2vh 1vw 1vh}
 #van{transition:transform 1.2s ease}
 .houses{display:grid;grid-template-columns:repeat(10,1fr);gap:.8vw;align-items:end}
@@ -37,7 +40,7 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 .st.on.last{background:var(--red)}
 .stat{font:700 1.9vh sans-serif;margin-top:.7vh;color:var(--blue)}
 .stat.fin{color:var(--red)}
-.time{font:1.4vh "Courier New",monospace;color:#8a7864}
+.time{font:600 1.7vh "Noto Sans KR","Apple SD Gothic Neo",sans-serif;color:#7b6a5a}
 .notes{display:flex;flex-direction:column;min-height:0;padding:2.2vh 0 2.2vh 2vw}
 .notes h2{margin:0 0 1.4vh;font-size:2.6vh;color:var(--brass);letter-spacing:.1em}
 #notes{list-style:none;margin:0;padding:.4vh;overflow:auto;flex:1;display:flex;flex-direction:column;gap:1.2vh}
@@ -60,13 +63,27 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 .final h2{font-size:7vh;color:var(--glow);margin:0 0 2vh}
 .final p{font-size:3.4vh}
 .final.on h2{animation:popin .8s cubic-bezier(.2,1.4,.4,1)}
+/* intro/outro videos: files stay on this laptop, never in the repo */
+#vtools{position:fixed;right:10px;bottom:8px;z-index:7;display:flex;gap:8px;align-items:center;opacity:.35;transition:opacity .2s;font-size:1.6vh}
+#vtools:hover,#vtools:focus-within,#vtools.ask{opacity:1}
+#vtools button,#vpick button{background:#3a281c;color:var(--paper);border:1px solid #6b5038;border-radius:8px;padding:.5vh .8vw;font:inherit;cursor:pointer}
+#vstat{color:#c9b48f;white-space:nowrap}
+#vmsg{position:absolute;right:0;bottom:100%;margin-bottom:6px;white-space:nowrap;color:var(--glow);background:#1f1510e6;padding:3px 8px;border-radius:6px}
+#vmsg:empty{display:none}
+#vpick{display:flex;gap:6px;align-items:center}
+#start{position:fixed;left:50%;bottom:3vh;transform:translateX(-50%);z-index:4;background:var(--brass);color:var(--ink);border:0;border-radius:14px;padding:1.6vh 3vw;font:800 3vh "Noto Sans KR","Apple SD Gothic Neo",sans-serif;box-shadow:0 1vh 3vh #000a;cursor:pointer}
+#outroBtn{margin-top:4vh;background:var(--brass);color:var(--ink);border:0;border-radius:14px;padding:1.4vh 2.4vw;font:800 2.8vh "Noto Sans KR","Apple SD Gothic Neo",sans-serif;cursor:pointer}
+#vp{position:fixed;inset:0;background:#000;z-index:20}
+#vp video{width:100%;height:100%;object-fit:contain;display:block}
+#skip{position:absolute;right:16px;bottom:14px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer}
+#vdrop{position:fixed;inset:0;z-index:25;background:rgba(214,166,79,.25);border:6px dashed var(--brass);display:grid;place-items:center;font:800 4vh sans-serif;color:var(--paper);pointer-events:none}
 </style>
 </head>
 <body>
 <div class="layout">
 <aside class="notes"><h2>본부 공지</h2><ul id="notes"></ul></aside>
 <div class="wrap">
-<header><h1><small>LOVE POST OFFICE · TRACKING</small>사랑우체국 배송 조회판</h1><div id="clock">--:--</div></header>
+<header><h1><small>LOVE POST OFFICE · TRACKING</small>사랑우체국 배송 조회판</h1><div class="clk"><span>현재 시간</span><div id="clock">--:--</div><span>진행 시간</span><div id="elapsed">00:00</div></div></header>
 <section class="village"><svg id="scene" viewBox="0 0 1000 150" preserveAspectRatio="xMidYMid meet" style="width:100%;height:16vh;display:block">
 <rect x="0" y="112" width="1000" height="22" rx="6" fill="#6d655c"/><line x1="20" y1="123" x2="980" y2="123" stroke="#d8cfa8" stroke-width="3" stroke-dasharray="26 18"/>
 <g transform="translate(18,30)"><rect x="0" y="30" width="120" height="78" fill="#d9c3a0" stroke="#1c120c" stroke-width="3"/><polygon points="-8,32 60,0 128,32" fill="#b8574a" stroke="#1c120c" stroke-width="3"/><rect x="22" y="44" width="76" height="18" fill="#f6ecd8" stroke="#1c120c" stroke-width="2"/><text x="60" y="58" text-anchor="middle" font-size="12" font-weight="800" fill="#2b1d14">사랑우체국</text><rect x="48" y="74" width="24" height="34" fill="#6b4630"/></g>
@@ -78,8 +95,14 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 </div>
 </div>
 <div class="pop" id="pop" hidden role="alert"><div class="box"><b>본부 공지</b><p id="popmsg"></p></div></div>
-<div class="final" id="final"><div style="font-size:12vh;line-height:1">💌</div><h2>모든 편지가 배달되었습니다</h2><p>배달 끝! 모든 부서는 앞쪽 편지 보드 앞으로 모이세요.</p></div>
+<div class="final" id="final"><div style="font-size:12vh;line-height:1">💌</div><h2>모든 편지가 배달되었습니다</h2><p>배달 끝! 모든 부서는 앞쪽 편지 보드 앞으로 모이세요.</p><button id="outroBtn" type="button">▶ 국장님 메시지 보기</button></div>
 <div id="wait" hidden style="position:fixed;left:10px;bottom:6px;opacity:.45;font-size:1.6vh">연결 대기 중</div>
+<button id="start" type="button">▶ 국장님 메시지 보기 · 업무 시작</button>
+<div id="vtools"><span id="vmsg"></span><span id="vpick" hidden><button id="pickIn" type="button">인트로 영상 선택</button><button id="pickOut" type="button">아웃트로 영상 선택</button></span>
+<button id="vre" type="button" hidden>영상 다시 불러오기</button><button id="treset" type="button" hidden>⏱ 타이머 초기화</button><button id="vload" type="button">🎬 영상 준비</button><span id="vstat"></span>
+<input id="fAll" type="file" accept="video/*" multiple hidden><input id="fIn" type="file" accept="video/*" hidden><input id="fOut" type="file" accept="video/*" hidden></div>
+<div id="vp" hidden><video id="vid" playsinline preload="auto"></video><button id="skip" type="button" hidden>건너뛰기</button></div>
+<div id="vdrop" hidden>영상 파일을 여기에 놓으세요</div>
 <script>
 {
 const D=[['A','분류과'],['B','소포과'],['C','등기과'],['D','전보과'],['E','국제우편과'],['F','우표과'],['G','사서함과'],['H','집배과'],['I','반송과'],['J','특급우편과']];
@@ -93,10 +116,13 @@ try{const v=JSON.parse(localStorage.getItem('track3')||'null');if(v&&Array.isArr
 // pop-ups only for notices that arrive while the board is open (or since its last visit), never a replay of old ones
 const maxId=ns=>ns.reduce((m,n)=>Math.max(m,n.id),0);
 let seen=maxId(S.notes),primed=cached,queue=[],popping=false,notesKey='';
-const hm=d=>d?new Date(d).toTimeString().slice(0,5):'';
+const hm=d=>{if(!d)return'';const x=new Date(d),h=x.getHours();return (h<12?'오전 ':'오후 ')+(h%12||12)+':'+String(x.getMinutes()).padStart(2,'0')};
+const t0=()=>Number(localStorage.getItem('trackStart'))||0; // set when 업무 시작 is pressed
+const took=ms=>Math.floor(ms/60000)+'분 '+String(Math.floor(ms%60000/1000)).padStart(2,'0')+'초';
+const stamp=d=>d?hm(d)+(t0()&&d>=t0()?' · '+took(d-t0()):''):'';
 let prev=null;
 function draw(){
-  $('board').innerHTML=D.map(([k,n],i)=>{const s=S.st[i];return `<div class="card${prev&&prev[i]!==s?' flash':''}"><div><div class="dn">${n}</div><div class="tn">운송장 ${TN[i]}</div></div><div><div class="steps">${[1,2,3,4].map(j=>`<div class="st${j-1<=s?' on':''}${j===4&&s===3?' last':''}"></div>`).join('')}</div><div class="stat${s===3?' fin':''}">${STAT[s]}</div><div class="time">${S.t[i][s]?hm(S.t[i][s]):''}</div></div></div>`}).join('');
+  $('board').innerHTML=D.map(([k,n],i)=>{const s=S.st[i];return `<div class="card${prev&&prev[i]!==s?' flash':''}"><div><div class="dn">${n}</div><div class="tn">운송장 ${TN[i]}</div></div><div><div class="steps">${[1,2,3,4].map(j=>`<div class="st${j-1<=s?' on':''}${j===4&&s===3?' last':''}"></div>`).join('')}</div><div class="stat${s===3?' fin':''}">${STAT[s]}</div><div class="time">${stamp(S.t[i][s])}</div></div></div>`}).join('');
   // the post van drives toward the village as the whole office progresses (no house numbers, so nothing points at an answer)
   const tot=S.st.reduce((a,b)=>a+b,0),nDone=S.st.filter(x=>x>=3).length;
   $('van').setAttribute('transform','translate('+(150+tot/30*560).toFixed(1)+',0)');
@@ -116,8 +142,81 @@ async function poll(){try{const r=await fetch(API+'/board',{signal:AbortSignal.t
   const top=maxId(b.notes);if(!primed){seen=top;primed=true}else if(top<seen)seen=0; // top<seen: HQ reset everything
   for(const n of b.notes)if(n.id>seen)queue.push(n);seen=Math.max(seen,top);
   S={st:b.stages,t:b.stageTimes,notes:b.notes,fin:b.fin};try{localStorage.setItem('track3',JSON.stringify(S))}catch(e){}$('wait').hidden=true;draw();pop()}catch(e){$('wait').hidden=false}}
-setInterval(()=>{$('clock').textContent=new Date().toTimeString().slice(0,5)},1000);
+const tick=()=>{$('clock').textContent=hm(Date.now());const e=t0()?Math.max(0,Date.now()-t0()):0;$('elapsed').textContent=String(Math.floor(e/60000)).padStart(2,'0')+':'+String(Math.floor(e%60000/1000)).padStart(2,'0')};
+tick();setInterval(tick,1000);addEventListener('ll-start',()=>{tick();draw()});
 draw();poll();setInterval(poll,3000);
+}
+</script>
+<script>
+// Intro/outro player. Videos are picked from this laptop and kept only as object URLs in memory;
+// in Chrome the file handles (not the files) are remembered in IndexedDB for "영상 다시 불러오기".
+{
+const $=i=>document.getElementById(i);
+const V={intro:null,outro:null},NAME={intro:'인트로',outro:'아웃트로'};
+const FS='showOpenFilePicker' in window;
+const say=m=>{$('vmsg').textContent=m||'';$('vtools').classList.toggle('ask',!!m)};
+const stat=()=>{$('vstat').textContent='인트로 '+(V.intro?'✓':'✗')+' / 아웃트로 '+(V.outro?'✓':'✗');if(V.intro&&V.outro){$('vre').hidden=true;$('vpick').hidden=true;say('')}};
+const setVid=(k,file)=>{if(V[k])URL.revokeObjectURL(V[k]);V[k]=URL.createObjectURL(file)};
+const roleOf=n=>{n=n.toLowerCase();const i=/intro|인트로/.test(n),o=/outro|아웃트로/.test(n);return i&&!o?'intro':o&&!i?'outro':null};
+// IndexedDB: one store, keys 'intro' / 'outro' -> FileSystemFileHandle
+const idb=(mode,fn)=>new Promise((res,rej)=>{const o=indexedDB.open('ll-video',1);o.onupgradeneeded=()=>o.result.createObjectStore('h');
+  o.onerror=()=>rej(o.error);o.onsuccess=()=>{const tx=o.result.transaction('h',mode),r=fn(tx.objectStore('h'));tx.oncomplete=()=>res(r&&r.result);tx.onerror=()=>rej(tx.error)}});
+const remember=(k,h)=>{if(h)idb('readwrite',st=>st.put(h,k)).catch(()=>{})};
+// items: [{file, handle?}]; files with an unclear name are left for the two separate pickers
+function take(items){let unclear=0;
+  for(const {file,handle} of items){const k=roleOf(file.name);if(!k){unclear++;continue}setVid(k,file);remember(k,handle)}
+  if(unclear){$('vpick').hidden=false;say('파일 이름으로 구분할 수 없습니다. 하나씩 골라 주세요')}else say('');stat()}
+async function pickAll(){if(FS){try{const hs=await showOpenFilePicker({multiple:true,types:[{description:'영상',accept:{'video/*':['.mp4','.mov','.m4v','.webm']}}]});
+    take(await Promise.all(hs.map(async h=>({file:await h.getFile(),handle:h}))))}catch(e){}return}
+  $('fAll').click()}
+async function pickOne(k){if(FS){try{const [h]=await showOpenFilePicker({types:[{description:'영상',accept:{'video/*':['.mp4','.mov','.m4v','.webm']}}]});
+    setVid(k,await h.getFile());remember(k,h);stat()}catch(e){}return}
+  $(k==='intro'?'fIn':'fOut').click()}
+$('vload').onclick=pickAll;$('pickIn').onclick=()=>pickOne('intro');$('pickOut').onclick=()=>pickOne('outro');
+$('fAll').onchange=e=>{take([...e.target.files].map(file=>({file})));e.target.value=''};
+$('fIn').onchange=e=>{const f=e.target.files[0];if(f){setVid('intro',f);stat()}e.target.value=''};
+$('fOut').onchange=e=>{const f=e.target.files[0];if(f){setVid('outro',f);stat()}e.target.value=''};
+// drag & drop anywhere on the page
+let dragN=0;const isFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+addEventListener('dragenter',e=>{if(isFiles(e)){dragN++;$('vdrop').hidden=false}});
+addEventListener('dragleave',e=>{if(isFiles(e)&&--dragN<=0){dragN=0;$('vdrop').hidden=true}});
+addEventListener('dragover',e=>{if(isFiles(e))e.preventDefault()});
+addEventListener('drop',async e=>{if(!isFiles(e))return;e.preventDefault();dragN=0;$('vdrop').hidden=true;
+  const files=[...e.dataTransfer.files].filter(f=>f.type.startsWith('video/')||/\.(mp4|mov|m4v|webm)$/i.test(f.name));
+  // handles must be requested synchronously, before any await
+  const hp=[...e.dataTransfer.items].filter(it=>it.kind==='file').map(it=>it.getAsFileSystemHandle?it.getAsFileSystemHandle().catch(()=>null):Promise.resolve(null));
+  const hs=(await Promise.all(hp)).filter(h=>h&&h.kind==='file');
+  take(files.map(file=>({file,handle:hs.find(h=>h.name===file.name)})))});
+// after a refresh: one click re-opens the remembered files (Chrome asks for read permission once)
+if(FS)idb('readonly',st=>st.count()).then(n=>{if(n)$('vre').hidden=false}).catch(()=>{});
+$('vre').onclick=async()=>{for(const k of ['intro','outro']){try{const h=await idb('readonly',st=>st.get(k));if(!h)continue;
+    if((await h.queryPermission({mode:'read'}))!=='granted'&&(await h.requestPermission({mode:'read'}))!=='granted')continue;
+    setVid(k,await h.getFile())}catch(e){}}
+  stat();if(!V.intro||!V.outro)say('불러오지 못한 영상은 🎬 영상 준비로 다시 골라 주세요')};
+// full-screen player; the board's polling keeps running underneath
+let playing=false,after=null,hideT=0;const vid=$('vid'),vp=$('vp');
+function play(k,then){if(!V[k]){say(NAME[k]+' 영상을 먼저 선택해 주세요');pickAll();return false}
+  playing=true;after=then;say('');vid.src=V[k];vid.muted=false;vp.hidden=false;
+  if(vp.requestFullscreen)vp.requestFullscreen().catch(()=>{});
+  vid.play().catch(()=>{vid.controls=true}); // autoplay blocked: show controls so staff can press play
+  return true;
+}
+function finish(){if(!playing)return;playing=false;vid.pause();vid.controls=false;vid.removeAttribute('src');vid.load();vp.hidden=true;$('skip').hidden=true;
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});const f=after;after=null;if(f)f()}
+vid.addEventListener('ended',finish);
+vid.addEventListener('error',()=>{if(playing&&vid.getAttribute('src')){finish();say('영상을 재생할 수 없습니다. 다른 파일을 골라 주세요')}});
+$('skip').onclick=finish;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&playing)finish()});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&playing)finish()}); // Esc in full screen exits it first
+vp.addEventListener('mousemove',()=>{$('skip').hidden=false;clearTimeout(hideT);hideT=setTimeout(()=>{$('skip').hidden=true},2000)});
+// there was no start button before, so after the intro it simply goes away. 진행 시간 starts from 0 when the intro starts
+const started=()=>!!localStorage.getItem('trackStart');
+const showStart=()=>{$('start').hidden=started();$('treset').hidden=!started()};
+$('start').onclick=()=>{if(play('intro',()=>{$('start').hidden=true})){localStorage.setItem('trackStart',Date.now());$('treset').hidden=false;dispatchEvent(new Event('ll-start'))}};
+$('treset').onclick=()=>{if(!confirm('진행 시간을 0으로 되돌리고 시작 버튼을 다시 보이게 할까요?'))return;localStorage.removeItem('trackStart');showStart();dispatchEvent(new Event('ll-start'))};
+showStart(); // after a refresh mid-game the timer keeps going and the start button stays hidden
+$('outroBtn').onclick=()=>play('outro',null); // the final overlay stays underneath, so ending returns to it
+stat();
 }
 </script>
 </body>
