@@ -104,7 +104,7 @@ label{display:block;font-weight:800;margin-bottom:6px}
 <div id="staff" style="display:none;position:fixed;inset:0;background:rgba(20,12,8,.94);z-index:20;padding:24px;overflow:auto">
 <div style="max-width:420px;margin:0 auto">
 <h2 style="margin:0 0 6px">본부 전용</h2><p style="opacity:.8;margin:0 0 14px">이 휴대폰의 기록만 바뀝니다.</p>
-<div id="spin"><input id="sp" type="password" autocomplete="off" placeholder="본부 암호" style="width:100%;min-height:52px;border-radius:10px;border:2px solid var(--brass);background:#1c130d;color:var(--paper);padding:0 14px;font-size:18px"><button class="btn" id="spok" style="margin-top:10px">열기</button></div>
+<div id="spin"><input id="sp" type="password" autocomplete="off" placeholder="본부 암호" style="width:100%;margin-bottom:8px;min-height:52px;border-radius:10px;border:2px solid var(--brass);background:#1c130d;color:var(--paper);padding:0 14px;font-size:18px"><label style="display:flex;align-items:center;gap:8px;font-size:15px"><input type="checkbox" id="spshow" style="width:20px;height:20px"> 암호 보기</label><p id="sperr" style="color:#ff9b8a;min-height:1.4em;margin:6px 0 0;font-size:15px"></p><button class="btn" id="spok" style="margin-top:6px">열기</button></div>
 <div id="sctl" style="display:none">
 <p id="sinfo" style="margin:0 0 12px"></p>
 <button class="btn" id="sskip">전보 바로 도착 (두드리기 건너뛰기)</button>
@@ -174,10 +174,13 @@ $('toTele').addEventListener('click',tele);
 // staff panel: tap the department name 5 times quickly, then the staff passphrase (only its SHA-256 is stored here)
 let taps5=[];const SHASH='a1ca9ff8ee84ab2748f4e59b81bf9f07efd3d2abf5226706295d5a0021d64752';
 const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s.normalize('NFC'))))].map(b=>b.toString(16).padStart(2,'0')).join('');
-const staffTap=()=>{const t=Date.now();taps5=taps5.filter(x=>t-x<2500);taps5.push(t);if(taps5.length>=5){taps5=[];$('staff').style.display='block';$('sp').value='';$('spin').style.display='block';$('sctl').style.display='none'}};
+const staffTap=()=>{const t=Date.now();taps5=taps5.filter(x=>t-x<2500);taps5.push(t);if(taps5.length>=5){taps5=[];$('staff').style.display='block';$('sp').value='';$('sp').type='password';$('spshow').checked=false;$('sperr').textContent='';$('spin').style.display='block';$('sctl').style.display='none'}};
 $('dname').addEventListener('click',staffTap);$('shot').addEventListener('click',staffTap);
 const sinfo=()=>{$('sinfo').textContent=st.d<0?'부서가 아직 정해지지 않았습니다':(D[st.d][0]+' · 두드린 수 '+n()+' / '+GOAL+' · 배달 실패 '+fails()+'번')};
-$('spok').addEventListener('click',async()=>{if(await sha($('sp').value.trim())===SHASH){$('spin').style.display='none';$('sctl').style.display='block';sinfo()}});
+$('spshow').addEventListener('change',e=>{$('sp').type=e.target.checked?'text':'password'});
+$('sp').addEventListener('input',()=>{$('sperr').textContent=''});
+$('sp').addEventListener('keydown',e=>{if(e.key==='Enter')$('spok').click()});
+$('spok').addEventListener('click',async()=>{$('sperr').textContent='';if(await sha($('sp').value.trim())!==SHASH){$('sperr').textContent='암호가 다릅니다';return}$('spin').style.display='none';$('sctl').style.display='block';sinfo()});
 $('sskip').addEventListener('click',()=>{if(st.d<0)return;st.n[st.d]=GOAL;save();sync();sinfo();$('staff').style.display='none';route()});
 $('sunlock').addEventListener('click',()=>{if(st.d<0)return;st.f=st.f||{};st.f[st.d]=0;save();sync();sinfo();lockUI()});
 $('sclear').addEventListener('click',()=>{if(st.d<0)return;st.n[st.d]=0;(st.f||{})[st.d]=0;(st.dv||{})[st.d]=false;st.read=null;save();sync();sinfo();$('staff').style.display='none';route()});
