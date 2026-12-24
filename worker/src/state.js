@@ -56,8 +56,8 @@ export function report(S, b, now) {
 // public, from the board's start button: sets the game timer once, never moves a running one
 export function start(S, b, now) {
   if (S.startAt) return {startAt: S.startAt};
-  const t = Number(b && b.t); // when it was pressed (the board may have been offline); must be within the last 3 h
-  S.startAt = t > 0 && t <= now && t >= now - 3 * 3600e3 ? t : now;
+  const t = Number(b && b.t); // when it was pressed (board briefly offline); unauthenticated, so at most 15 min back
+  S.startAt = t > 0 && t <= now && t >= now - 15 * 60e3 ? t : now;
   return {startAt: S.startAt};
 }
 

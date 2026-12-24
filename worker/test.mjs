@@ -71,7 +71,8 @@ assert.deepEqual(start(S, {t: 1000}, 5000), {startAt: 1000}, 'board may send the
 assert.deepEqual(start(S, {t: 4000}, 6000), {startAt: 1000}, 'public start cannot move a running timer');
 assert.equal(board(S).startAt, 1000);
 let S2 = fresh(); assert.equal(start(S2, {t: 9e15}, 5000).startAt, 5000, 'future time -> now');
-S2 = fresh(); assert.equal(start(S2, {t: 5000 - 4 * 3600e3}, 5000).startAt, 5000, 'more than 3 h old -> now');
+S2 = fresh(); assert.equal(start(S2, {t: 1e7 - 16 * 60e3}, 1e7).startAt, 1e7, 'more than 15 min old -> now');
+S2 = fresh(); assert.equal(start(S2, {t: 1e7 - 10 * 60e3}, 1e7).startAt, 1e7 - 10 * 60e3, '10 min offline is kept');
 S2 = fresh(); assert.equal(start(S2, null, 5000).startAt, 5000);
 assert.deepEqual(action(S, {type: 'timer'}, 7000), {ok: true}); assert.equal(S.startAt, 7000, 'HQ restarts from now');
 action(S, {type: 'reset'}, 8000); assert.equal(S.startAt, null, 'full reset clears it');
