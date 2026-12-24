@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {fresh, report, action, board, upgrade, TOK} from './src/state.js';
+import {start, fresh, report, action, board, upgrade, TOK} from './src/state.js';
 
 let S = fresh();
 assert.deepEqual(report(S, {tok: 'nope'}, 1), {error: 'tok'});
@@ -65,6 +65,18 @@ action(S, {type: 'reset'}, 1); action(S, {type: 'reset'}, 2);
 assert.equal(board(S).epoch, 2);
 const old3 = fresh(); delete old3.epoch; upgrade(old3); assert.equal(old3.epoch, 0);
 
+S = fresh(); // game timer: the board's start button sets it once; only HQ can restart it; full reset clears it
+assert.equal(board(S).startAt, null);
+assert.deepEqual(start(S, {t: 1000}, 5000), {startAt: 1000}, 'board may send the moment it was pressed');
+assert.deepEqual(start(S, {t: 4000}, 6000), {startAt: 1000}, 'public start cannot move a running timer');
+assert.equal(board(S).startAt, 1000);
+let S2 = fresh(); assert.equal(start(S2, {t: 9e15}, 5000).startAt, 5000, 'future time -> now');
+S2 = fresh(); assert.equal(start(S2, {t: 5000 - 4 * 3600e3}, 5000).startAt, 5000, 'more than 3 h old -> now');
+S2 = fresh(); assert.equal(start(S2, null, 5000).startAt, 5000);
+assert.deepEqual(action(S, {type: 'timer'}, 7000), {ok: true}); assert.equal(S.startAt, 7000, 'HQ restarts from now');
+action(S, {type: 'reset'}, 8000); assert.equal(S.startAt, null, 'full reset clears it');
+const old4 = fresh(); delete old4.startAt; upgrade(old4); assert.equal(old4.startAt, null);
+
 S = fresh(); // notices: history with ids, auto rules fire once, manual + delete
 action(S, {type: 'stage', d: 0, v: 1}, 1); action(S, {type: 'stage', d: 1, v: 1}, 1);
 assert.deepEqual(S.notes, []);
@@ -89,7 +101,7 @@ for (let d = 0; d < 10; d++) action(S, {type: 'stage', d, v: 3}, 1);
 assert.equal(S.fin, true);
 action(S, {type: 'fin', on: false}, 2); action(S, {type: 'stage', d: 0, v: 3}, 3);
 assert.equal(S.fin, false);
-assert.deepEqual(Object.keys(board(S)).sort(), ['epoch', 'fin', 'notes', 'stageTimes', 'stages']);
+assert.deepEqual(Object.keys(board(S)).sort(), ['epoch', 'fin', 'notes', 'stageTimes', 'stages', 'startAt']);
 action(S, {type: 'reset'}, 4); assert.deepEqual(S, {...fresh(), epoch: 1}, 'reset = fresh state, epoch bumped');
 console.log('unit ok');
 

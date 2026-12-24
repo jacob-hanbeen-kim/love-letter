@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {fresh, report, action, board, upgrade} from './state.js';
+import {fresh, report, action, board, upgrade, start} from './state.js';
 
 // ponytail: one Durable Object holds all state as a single JSON doc; fine for 10 departments
 export class Store extends DurableObject {
@@ -7,7 +7,7 @@ export class Store extends DurableObject {
   async read() { return this.load(); }
   async run(kind, body, now, opts) {
     const S = await this.load();
-    const out = kind === 'report' ? report(S, body, now) : action(S, body, now, opts);
+    const out = kind === 'report' ? report(S, body, now) : kind === 'start' ? start(S, body, now) : action(S, body, now, opts);
     if (!out.error) await this.ctx.storage.put('S', S);
     return out;
   }
@@ -33,6 +33,7 @@ export default {
     const store = env.STORE.get(env.STORE.idFromName('main'));
     try {
       if (path === '/report' && req.method === 'POST') { const r = await store.run('report', await req.json(), now); return json(r, r.error ? 400 : 200); }
+      if (path === '/start' && req.method === 'POST') { let b = null; try { b = await req.json(); } catch {} return json(await store.run('start', b, now)); }
       if (path === '/board' && req.method === 'GET') return json(board(await store.read()));
       if (path.startsWith('/admin/')) {
         if (!(await authOk(req, env))) { await new Promise(r => setTimeout(r, 1000)); return json({error: 'auth'}, 401); }

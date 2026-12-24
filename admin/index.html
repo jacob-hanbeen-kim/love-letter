@@ -38,6 +38,9 @@ input{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--brass
 #hist time{font:700 13px monospace;color:var(--brass)}
 #hist span{flex:1;word-break:keep-all}
 #hist button{min-height:36px;font-size:13px}
+#tbar{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+#tbar span{color:#c9b48f}#tel{font:700 24px "Courier New",monospace;color:#ffd77a;min-width:80px}
+#trs.armed{background:var(--red);color:#fff}
 /* laptop: all 10 department cards on one screen, 5 per row */
 @media (min-width:1100px){main{max-width:none;padding:12px 16px}.grid{grid-template-columns:repeat(5,1fr);gap:8px}
   .c{padding:8px 10px}.c h2{font-size:16px}.stg{margin:4px 0}.stg button{min-height:34px;padding:0 8px}.info{font-size:13px}
@@ -54,6 +57,7 @@ input{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--brass
 <section id="login"><input id="pass" type="password" placeholder="본부 암호" autocomplete="current-password"><button class="p" id="go" style="width:100%;margin-top:10px">열기</button></section>
 <section id="app" hidden>
 <div class="tabs"><button id="tOps" class="on">진행 상황</button><button id="tKey">정답표</button></div>
+<div id="tbar"><span>진행 시간</span><b id="tel">시작 전</b><button id="trs" type="button" hidden>⏱ 00:00부터 다시 세기</button></div>
 <div id="key" hidden></div>
 <div id="ops">
 <div class="grid" id="cards"></div>
@@ -71,6 +75,7 @@ const API=(location.hostname==='localhost'&&new URLSearchParams(location.search)
 const N=['분류과','소포과','등기과','전보과','국제우편과','우표과','사서함과','집배과','반송과','특급우편과'];
 const STAT=['접수','분류 완료','수신인 확인','배달 완료'],GOAL=2500,MAXF=3;
 const $=i=>document.getElementById(i);
+let startAt=0,skew=0,tArm=0;
 let pass='',armed='',armT=0,lastS=null;try{pass=sessionStorage.getItem('lpAdmin')||''}catch(e){}
 const call=(path,body)=>fetch(API+path,{method:body?'POST':'GET',
   headers:Object.assign({Authorization:'Bearer '+encodeURIComponent(pass)},body?{'Content-Type':'application/json'}:{}),
@@ -92,7 +97,7 @@ function draw(S){$('cards').innerHTML=S.deps.map((d,i)=>{const lk=d.fails>=MAXF;
   for(const n of S.notes.slice().reverse()){const li=document.createElement('li'),t=document.createElement('time'),m=document.createElement('span'),b=document.createElement('button');
     t.textContent=hm(n.t);m.textContent=n.msg;b.textContent='삭제';b.dataset.id=n.id;b.setAttribute('aria-label','공지 삭제: '+n.msg);li.append(t,m,b);ul.append(li)}}
 async function refresh(){if(!pass)return;try{const r=await call('/admin/state');if(r.status===401)return logout('번호가 다릅니다');if(!r.ok)throw 0;
-  const S=await r.json();lastS=S;try{sessionStorage.setItem('lpAdmin',pass)}catch(e){}$('bar').hidden=true;$('login').hidden=true;$('app').hidden=false;draw(S)}
+  const S=await r.json();lastS=S;startAt=S.startAt||0;skew=S.now-Date.now();tick();try{sessionStorage.setItem('lpAdmin',pass)}catch(e){}$('bar').hidden=true;$('login').hidden=true;$('app').hidden=false;draw(S)}
   catch(e){if(!$('app').hidden)$('bar').hidden=false;else $('err').textContent='서버에 연결할 수 없습니다'}}
 async function act(body){$('err').textContent='';try{const r=await call('/admin/action',body);if(r.status===401)return logout('번호가 다릅니다');if(!r.ok)throw 0;await refresh();return true}
   catch(e){$('err').textContent='실패했습니다. 연결을 확인하고 다시 눌러 주세요.'}}
@@ -118,6 +123,13 @@ async function showKey(){$('key').textContent='불러오는 중…';try{const r=
   catch(e){$('key').textContent='불러오지 못했습니다. 연결을 확인하고 다시 눌러 주세요.'}}
 const tab=k=>{$('key').hidden=!k;$('ops').hidden=k;$('tKey').classList.toggle('on',k);$('tOps').classList.toggle('on',!k);if(k)showKey()};
 $('tKey').onclick=()=>tab(true);$('tOps').onclick=()=>tab(false);
+// 진행 시간: started by the board's 업무 시작 button; HQ can restart it (two taps)
+function tick(){const go=!!startAt;$('trs').hidden=!go;if(!go){$('tel').textContent='시작 전';return}
+  const e=Math.max(0,Date.now()+skew-startAt);$('tel').textContent=String(Math.floor(e/60000)).padStart(2,'0')+':'+String(Math.floor(e%60000/1000)).padStart(2,'0')}
+setInterval(tick,1000);
+$('trs').onclick=()=>{const b=$('trs');if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='한 번 더 누르면 00:00부터';clearTimeout(tArm);
+    tArm=setTimeout(()=>{b.classList.remove('armed');b.textContent='⏱ 00:00부터 다시 세기'},4000);return}
+  clearTimeout(tArm);b.classList.remove('armed');b.textContent='⏱ 00:00부터 다시 세기';act({type:'timer'})};
 refresh();setInterval(refresh,3000);
 }
 </script></body></html>
