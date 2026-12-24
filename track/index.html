@@ -148,6 +148,7 @@ async function poll(){try{const r=await fetch(API+'/board',{signal:AbortSignal.t
   const mine=localStorage.getItem('trackStart');
   if(b.startAt){if(Number(mine)!==b.startAt){localStorage.setItem('trackStart',b.startAt);dispatchEvent(new Event('ll-start'))}}
   else if(mine&&b.startAt===null)fetch(API+'/start',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({t:Number(mine)})}).catch(()=>{}); // pressed while offline
+  const vs=b.vc&&b.vc.seq;if(vs!=null){if(window.vcSeen!=null&&vs!==window.vcSeen&&b.vc.cmd)dispatchEvent(new CustomEvent('ll-video',{detail:b.vc.cmd}));window.vcSeen=vs} // admin's video buttons
   S={st:b.stages,t:b.stageTimes,notes:b.notes,fin:b.fin};try{localStorage.setItem('track3',JSON.stringify(S))}catch(e){}$('wait').hidden=true;draw();pop()}catch(e){$('wait').hidden=false}}
 const tick=()=>{$('clock').textContent=hm(Date.now());const e=t0()?Math.max(0,Date.now()-t0()):0;$('elapsed').textContent=String(Math.floor(e/60000)).padStart(2,'0')+':'+String(Math.floor(e%60000/1000)).padStart(2,'0')};
 tick();setInterval(tick,1000);addEventListener('ll-start',()=>{tick();draw()});
@@ -224,12 +225,16 @@ $('vagain').onclick=()=>{vid.currentTime=0;vid.play().catch(()=>{})};$('vpause')
 const started=()=>!!localStorage.getItem('trackStart');
 const showStart=()=>{$('start').hidden=started()};
 // the timer is recorded on the server (only if not set yet); restarting it is in the admin page
-$('start').onclick=()=>{if(play('intro',()=>{$('start').hidden=true})){const t=Date.now();localStorage.setItem('trackStart',t);dispatchEvent(new Event('ll-start'));
+$('start').onclick=()=>{if(play('intro',()=>{$('start').hidden=true})&&!started()){const t=Date.now();localStorage.setItem('trackStart',t);dispatchEvent(new Event('ll-start'));
   fetch(window.LL_API+'/start',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({t})}).catch(()=>{})}};
 addEventListener('ll-reset',()=>{showStart();dispatchEvent(new Event('ll-start'))}); // admin 전체 초기화: timer off, start button back
 addEventListener('ll-start',()=>{if(started()&&!playing)$('start').hidden=true}); // timer already running (refresh / another start)
 showStart(); // after a refresh mid-game the timer keeps going and the start button stays hidden
-$('outroBtn').onclick=()=>play('outro',null); // the final overlay stays underneath, so ending returns to it
+$('outroBtn').onclick=()=>play('outro',null);
+// from the admin page (via the server). Sound needs one earlier click on this page, e.g. 🎬 영상 준비
+addEventListener('ll-video',e=>{const c=e.detail;
+  if(c==='intro')$('start').onclick();else if(c==='outro')play('outro',null);else if(!playing)return;
+  else if(c==='stop')finish();else if(c==='again'){vid.currentTime=0;vid.play().catch(()=>{})}else if(c==='pause')vid.pause();else if(c==='play')vid.play().catch(()=>{})}); // the final overlay stays underneath, so ending returns to it
 stat();
 }
 </script>

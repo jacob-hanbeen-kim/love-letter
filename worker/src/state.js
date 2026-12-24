@@ -10,7 +10,7 @@ export const NOTICES = [ // [stage, departments at or past it, message]
 export const fresh = () => ({
   deps: TOK.map(() => ({taps: 0, tele: false, fails: 0, delivered: false, stage: 0,
     stageTime: [null, null, null, null], unlockSeq: 0, skipSeq: 0, hint: null, hintSeq: 0, resetSeq: 0, skipWait: false, lastSeen: null})),
-  notes: [], nid: 0, shown: [], fin: false, epoch: 0, startAt: null});
+  notes: [], nid: 0, shown: [], fin: false, epoch: 0, startAt: null, vc: {seq: 0, cmd: ''}});
 
 // notices are kept as a history ({id, t, msg}, oldest first); state saved before that only had `msg`
 export function upgrade(S) {
@@ -19,6 +19,7 @@ export function upgrade(S) {
   delete S.msg;
   if (!Number.isInteger(S.epoch)) S.epoch = 0;
   if (S.startAt === undefined) S.startAt = null;
+  if (!S.vc) S.vc = {seq: 0, cmd: ''};
   for (const d of S.deps) { if (!Number.isInteger(d.skipSeq)) d.skipSeq = 0; if (d.hint === undefined) d.hint = null; if (!Number.isInteger(d.hintSeq)) d.hintSeq = 0; if (!Number.isInteger(d.resetSeq)) d.resetSeq = 0; }
   return S;
 }
@@ -42,6 +43,7 @@ export function report(S, b, now) {
   if (d < 0) return {error: 'tok'};
   const D = S.deps[d];
   D.lastSeen = now;
+  if (b.ep != null && b.ep !== S.epoch) return {epoch: S.epoch}; // phone predates a full reset: it wipes itself, its data is dropped
   // a phone that hasn't applied the latest department reset still holds old progress: ignore it until it does
   if ((Number(b.rs) || 0) >= D.resetSeq) {
     D.taps = Math.max(D.taps, Math.min(Number(b.taps) || 0, 1e6));
@@ -50,7 +52,7 @@ export function report(S, b, now) {
     if (D.taps >= 2500) D.skipWait = false;
     if (b.delivered && !D.delivered) { D.delivered = true; if (D.stage < 2) setStage(S, d, 2, now); }
   }
-  return {unlockSeq: D.unlockSeq, skipSeq: D.skipSeq, hint: D.hint, hintSeq: D.hintSeq, resetSeq: D.resetSeq};
+  return {unlockSeq: D.unlockSeq, skipSeq: D.skipSeq, hint: D.hint, hintSeq: D.hintSeq, resetSeq: D.resetSeq, epoch: S.epoch};
 }
 
 // public, from the board's start button: sets the game timer once, never moves a running one
@@ -61,6 +63,7 @@ export function start(S, b, now) {
   return {startAt: S.startAt};
 }
 
+const VCMD = ['intro', 'outro', 'pause', 'play', 'again', 'stop'];
 const okDep = d => Number.isInteger(d) && d >= 0 && d < TOK.length;
 
 // opts.answers: the 10 answer strings from the ANSWERS Worker secret (never in the repo or pages)
@@ -97,6 +100,7 @@ export function action(S, b, now, opts = {}) {
       if (D.stage === 2) { D.stage = 1; D.stageTime[2] = null; }
       break;
     }
+    case 'video': if (!VCMD.includes(b.cmd)) return {error: 'cmd'}; S.vc = {seq: S.vc.seq + 1, cmd: b.cmd}; break; // board runs it on its next poll
     case 'timer': S.startAt = now; break; // HQ: 진행 시간 restarts from 00:00
     case 'reset': { const epoch = (S.epoch || 0) + 1; Object.assign(S, fresh(), {epoch}); break; } // epoch tells the board to clear its timer
     default: return {error: 'type'};
@@ -104,4 +108,4 @@ export function action(S, b, now, opts = {}) {
   return {ok: true};
 }
 
-export const board = S => ({stages: S.deps.map(d => d.stage), stageTimes: S.deps.map(d => d.stageTime), notes: S.notes, fin: S.fin, epoch: S.epoch, startAt: S.startAt});
+export const board = S => ({stages: S.deps.map(d => d.stage), stageTimes: S.deps.map(d => d.stageTime), notes: S.notes, fin: S.fin, epoch: S.epoch, startAt: S.startAt, vc: S.vc});

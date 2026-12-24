@@ -156,8 +156,10 @@ const lockUI=()=>{const L=fails()>=MAXF;$('lock').style.display=L?'block':'none'
 // optional server: report progress + receive remote unlocks; failures are ignored so the game stays offline-safe
 const API=(location.hostname==='localhost'&&new URLSearchParams(location.search).get('api'))||'https://love-letter-api.createmoa.workers.dev';
 const sync=()=>{if(st.d<0)return;const d=st.d,v=st.n[d]||0;
-  fetch(API+'/report',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({tok:TOK[d],taps:v,tele:v>=GOAL,fails:(st.f||{})[d]||0,delivered:!!(st.dv||{})[d],rs:(st.r||{})[d]||0}),signal:AbortSignal.timeout?AbortSignal.timeout(5000):undefined})
-  .then(r=>r.ok?r.json():null).then(j=>{if(!j||typeof j.unlockSeq!=='number')return;let ch=false;const here=st.d===d;
+  fetch(API+'/report',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({tok:TOK[d],taps:v,tele:v>=GOAL,fails:(st.f||{})[d]||0,delivered:!!(st.dv||{})[d],rs:(st.r||{})[d]||0,ep:st.ep??null}),signal:AbortSignal.timeout?AbortSignal.timeout(5000):undefined})
+  .then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j.epoch==='number'&&j.epoch!==st.ep){ // HQ 전체 초기화: start over
+    if(st.ep!=null){try{localStorage.setItem('telegraph2',JSON.stringify({ep:j.epoch}))}catch(e){}location.reload();return}st.ep=j.epoch;save()}
+    if(!j||typeof j.unlockSeq!=='number')return;let ch=false;const here=st.d===d;
     st.r=st.r||{};if(j.resetSeq>(st.r[d]||0)){st.r[d]=j.resetSeq;st.n[d]=0;(st.f=st.f||{})[d]=0;(st.dv=st.dv||{})[d]=false;delete (st.h=st.h||{})[d];if(here)st.read=null; // HQ reset this department
       (st.u=st.u||{})[d]=j.unlockSeq;(st.k=st.k||{})[d]=j.skipSeq;(st.hs=st.hs||{})[d]=j.hintSeq||0;ch=true;if(here){route();hintUI();toast('본부에서 이 부서를 처음부터 다시 시작했습니다')}}
     st.u=st.u||{};if(j.unlockSeq>(st.u[d]||0)){st.u[d]=j.unlockSeq;st.f=st.f||{};const was=st.f[d]||0;st.f[d]=0;ch=true;if(here){lockUI();if(was>=MAXF)$('err').textContent='본부에서 잠금을 풀었습니다'}}

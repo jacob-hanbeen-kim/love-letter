@@ -41,6 +41,7 @@ input{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--brass
 #tbar{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
 #tbar span{color:#c9b48f}#tel{font:700 24px "Courier New",monospace;color:#ffd77a;min-width:80px}
 #trs.armed{background:var(--red);color:#fff}
+#vbar{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}#vbar span{color:#c9b48f}#vbar button{min-height:36px;padding:0 12px;font-size:13px}
 /* laptop: all 10 department cards on one screen, 5 per row */
 @media (min-width:1100px){main{max-width:none;padding:12px 16px}.grid{grid-template-columns:repeat(5,1fr);gap:8px}
   .c{padding:8px 10px}.c h2{font-size:16px}.stg{margin:4px 0}.stg button{min-height:34px;padding:0 8px}.info{font-size:13px}
@@ -58,13 +59,14 @@ input{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--brass
 <section id="app" hidden>
 <div class="tabs"><button id="tOps" class="on">진행 상황</button><button id="tKey">정답표</button></div>
 <div id="tbar"><span>진행 시간</span><b id="tel">시작 전</b><button id="trs" type="button" hidden>⏱ 00:00부터 다시 세기</button></div>
+<div id="vbar"><span>조회판 영상</span><button data-v="intro">▶ 인트로</button><button data-v="outro">▶ 아웃트로</button><button data-v="pause">⏸ 멈춤</button><button data-v="play">▶ 재생</button><button data-v="again">⏮ 처음부터</button><button data-v="stop">⏹ 끄기</button></div>
 <div id="key" hidden></div>
 <div id="ops">
 <div class="grid" id="cards"></div>
 <div class="row"><input id="msg" placeholder="공지 (예: 5분 남았습니다)"><button class="p" id="send">공지 띄우기</button></div>
 <ul id="hist"></ul>
 <div class="row"><button id="finOn">엔딩 화면</button><button id="finOff">엔딩 닫기</button><button class="warn" id="reset">전체 초기화</button></div>
-<div class="row" id="confirm" hidden><b style="flex-basis:100%">정말 모든 기록을 지울까요? 되돌릴 수 없습니다.</b><button class="warn" id="yes">네, 초기화</button><button id="no">취소</button></div>
+<div class="row" id="confirm" hidden><b style="flex-basis:100%">정말 모든 기록을 지울까요? 모든 휴대폰의 진행도 처음으로 돌아갑니다. 되돌릴 수 없습니다.</b><button class="warn" id="yes">네, 초기화</button><button id="no">취소</button></div>
 </div>
 </section>
 <div id="err" role="status"></div>
@@ -130,6 +132,7 @@ setInterval(tick,1000);
 $('trs').onclick=()=>{const b=$('trs');if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='한 번 더 누르면 00:00부터';clearTimeout(tArm);
     tArm=setTimeout(()=>{b.classList.remove('armed');b.textContent='⏱ 00:00부터 다시 세기'},4000);return}
   clearTimeout(tArm);b.classList.remove('armed');b.textContent='⏱ 00:00부터 다시 세기';act({type:'timer'})};
+$('vbar').onclick=e=>{const v=e.target.dataset.v;if(v)act({type:'video',cmd:v})}; // board runs it within ~3 s
 refresh();setInterval(refresh,3000);
 }
 </script></body></html>
