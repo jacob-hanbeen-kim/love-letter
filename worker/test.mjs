@@ -152,6 +152,23 @@ if (B) {
   r = await f('/report', {method: 'POST', body: JSON.stringify({tok: TOK[3]})});
   assert.equal(typeof (await r.json()).hint, 'string');
   assert.equal((await f('/nope')).status, 404);
+  // roles: STAFF_PASS runs the game and the desk; owner-only actions are 403 for staff (local .dev.vars has STAFF_PASS=staffpass)
+  const ST = {Authorization: 'Bearer staffpass'}, post = (p, h, b) => f(p, {method: 'POST', headers: h, body: JSON.stringify(b)});
+  r = await f('/admin/state', {headers: ST}); assert.equal(r.status, 200); assert.equal((await r.json()).role, 'staff');
+  assert.equal((await (await f('/admin/state', {headers: A})).json()).role, 'owner');
+  assert.equal((await post('/admin/action', ST, {type: 'stage', d: 1, v: 1})).status, 200, 'staff: stage');
+  assert.equal((await post('/admin/action', ST, {type: 'unlock', d: 1})).status, 200, 'staff: unlock');
+  for (const type of ['reset', 'resetdep', 'delnote', 'timer']) assert.equal((await post('/admin/action', ST, {type, d: 1, id: 1})).status, 403, 'staff: ' + type);
+  assert.equal((await f('/admin/key', {headers: ST})).status, 403, 'staff: no answer key');
+  assert.equal((await f('/desk/state')).status, 401, 'desk needs login');
+  r = await f('/desk/state', {headers: ST}); assert.equal(r.status, 200); const ds = await r.json();
+  assert.ok(ds.groups.length === 10 && ds.groups.every(Number.isInteger), 'GROUPS only after login (from .dev.vars)');
+  r = await post('/desk/op', ST, {ops: [{id: 'h' + Date.now(), by: '본부 1', kind: 'add', g: 4, item: 'stamp', d: 1}]}); const d2 = await r.json();
+  assert.deepEqual(d2.res, ['ok']); assert.equal(d2.n['4:stamp'], (ds.n['4:stamp'] || 0) + 1); assert.equal(d2.log[0].by, '본부 1');
+  assert.equal((await post('/desk/reset', ST, {pass: 'staffpass'})).status, 403, 'staff: no desk reset');
+  assert.equal((await post('/desk/reset', A, {pass: 'wrong'})).status, 403, 'owner must retype the password');
+  assert.equal((await post('/desk/reset', A, {pass: 'testpass'})).status, 200);
+  assert.deepEqual((await (await f('/desk/state', {headers: ST})).json()).log, [], 'desk reset clears the log');
   await f('/admin/action', {method: 'POST', headers: A, body: JSON.stringify({type: 'reset'})});
   console.log('http ok');
 }

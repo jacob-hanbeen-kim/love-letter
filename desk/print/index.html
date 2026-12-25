@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>본부 데스크 · 종이 백업</title>
+<style>
+@page{size:letter landscape;margin:0.35in}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:#f3ead6;color:#3a2a1f;font:12px/1.25 "Noto Sans KR","Apple SD Gothic Neo",sans-serif}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.bar button,.bar a{min-height:44px;padding:0 14px;border:2px solid #3a2a1f;border-radius:10px;background:#fffaf0;font:700 15px inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+.bar button.on{background:#3a2a1f;color:#f3ead6}
+h1{font-size:16px;margin:0 0 4px}
+.meta{font-size:11px;color:#6d5a48;margin-bottom:6px}
+table{border-collapse:collapse;width:100%;background:#fff;table-layout:fixed}
+th,td{border:1px solid #3a2a1f;text-align:center;vertical-align:middle;padding:2px}
+th{font-size:10px;line-height:1.15;color:#fff;font-weight:700;height:38px;word-break:keep-all}
+th.sec{height:auto;font-size:11px}
+td{height:40px;font-size:11px}
+td.g{text-align:left;font-weight:700;font-size:12px;width:92px;padding-left:4px}
+td.g small{display:block;font-weight:400;font-size:10px}
+th.g{background:#3a2a1f;width:92px}
+td.memo{width:120px;text-align:left;font-size:9px}
+.sq{display:inline-block;width:16px;height:16px;border:1.5px solid #3a2a1f;border-radius:2px;line-height:13px;font-size:14px;font-weight:900}
+.n{display:inline-block;min-width:26px;border-bottom:1px solid #3a2a1f;height:16px;font-weight:800;font-size:12px}
+small.who{display:block;font-size:8px;color:#555}
+#msg{color:#a9362a;font-weight:700}
+@media print{body{background:#fff;padding:0}.bar{display:none}}
+</style></head><body>
+<div class="bar"><button id="bEmpty" class="on">빈 표</button><button id="bNow">현재 상태</button><button id="bPrint">🖨 인쇄</button><a href="../">← 데스크</a><span id="msg"></span></div>
+<h1>사랑우체국 본부 데스크 · 종이 백업</h1>
+<div class="meta" id="meta"></div>
+<table id="t"></table>
+<script src="../desk-config.js"></script>
+<script>
+{
+const C=window.DESK,API=(location.hostname==='localhost'&&new URLSearchParams(location.search).get('api'))||'https://love-letter-api.createmoa.workers.dev';
+const $=i=>document.getElementById(i),esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let pass='';try{pass=JSON.parse(localStorage.getItem('llPass')||'""')||''}catch(e){}
+let st=null,groups=Array(10).fill(null);try{const c=JSON.parse(localStorage.getItem('deskSrv')||'null');if(c){groups=c.groups||groups;st=null}}catch(e){}
+const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function draw(S){const cols=C.SECTIONS.flatMap(s=>s.items.map(it=>({it,s})));
+  let h='<colgroup><col style="width:92px">'+cols.map(()=>'<col>').join('')+'<col style="width:120px"></colgroup>';
+  h+='<tr><th class="g sec" rowspan="2">그룹</th>'+C.SECTIONS.map(s=>'<th class="sec" colspan="'+s.items.length+'" style="background:'+s.color+'">'+esc(s.name)+'</th>').join('')+'<th class="sec" rowspan="2" style="background:#5b4a3a">메모</th></tr>';
+  h+='<tr>'+cols.map(({it,s})=>'<th style="background:'+s.color+'">'+esc(it.short||it.label)+'</th>').join('')+'</tr>';
+  for(let g=1;g<=10;g++){const d=groups[g-1];h+='<tr><td class="g">그룹 '+g+(d!=null?'<small>'+esc(C.DEPTS[d])+'</small>':'')+'</td>';
+    for(const {it} of cols){const k=g+':'+it.id;
+      if(it.type==='count')h+='<td><span class="n">'+(S&&S.n[k]?S.n[k]:'')+'</span></td>';
+      else{const m=S&&S.c[k],auto=S&&it.auto&&d!=null&&S.stages&&S.stages[d]>=it.auto;h+='<td><span class="sq">'+(m||auto?'✓':'')+'</span>'+(m?'<small class="who">'+esc(m.by)+' '+hm(m.t)+'</small>':auto?'<small class="who">자동</small>':'')+'</td>'}}
+    h+='<td class="memo">'+esc(S&&S.memo[g]?S.memo[g].text:'')+'</td></tr>'}
+  $('t').innerHTML=h;
+  let used=0;if(S)for(let g=1;g<=10;g++)used+=S.n[g+':stamp']||0;
+  $('meta').textContent=(S?'현재 상태 · '+new Date().toLocaleString('ko-KR')+' · 우표 남은 '+(C.STAMPS-used)+' / '+C.STAMPS:'빈 표 · 우표 재고 '+C.STAMPS+'장')+' · 받으면 → 준다 규칙은 두 칸 모두 체크';}
+async function now(){$('msg').textContent='불러오는 중…';
+  try{const r=await fetch(API+'/desk/state',{headers:{Authorization:'Bearer '+encodeURIComponent(pass)}});if(r.status===401)throw '먼저 데스크에서 로그인해 주세요';if(!r.ok)throw 0;
+    const j=await r.json();groups=j.groups;st=j;$('msg').textContent='';draw(st)}
+  catch(e){const c=JSON.parse(localStorage.getItem('deskSrv')||'null');
+    if(c){st=c;groups=c.groups;draw(c);$('msg').textContent='오프라인: 이 기기에 마지막으로 저장된 상태입니다'}else $('msg').textContent=typeof e==='string'?e:'불러오지 못했습니다'}}
+$('bEmpty').onclick=()=>{$('bEmpty').classList.add('on');$('bNow').classList.remove('on');draw(null)};
+$('bNow').onclick=()=>{$('bNow').classList.add('on');$('bEmpty').classList.remove('on');now()};
+$('bPrint').onclick=()=>print();
+draw(null);
+}
+</script></body></html>
