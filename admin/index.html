@@ -46,7 +46,7 @@ input{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--brass
 @media (min-width:1100px){main{max-width:none;padding:12px 16px}.grid{grid-template-columns:repeat(5,1fr);gap:8px}
   .c{padding:8px 10px}.c h2{font-size:16px}.stg{margin:4px 0}.stg button{min-height:34px;padding:0 8px}.info{font-size:13px}
   .un{min-height:34px;margin-top:6px}.two{margin-top:4px}.two button{min-height:34px;font-size:12px;padding:0 6px}.sent{font-size:12px;margin-top:4px}}
-#err{color:#ff9b8f;min-height:22px;margin-top:10px}
+#err{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:40;max-width:92vw;background:#3a1712;color:#ffb3a8;border:2px solid #ff9b8f;border-radius:10px;padding:8px 14px;font-weight:700}#err:empty{display:none}
 #apps{display:flex;gap:6px;margin:-4px 0 12px}#apps a{flex:1;text-align:center;text-decoration:none;font-weight:800;padding:10px 4px;border-radius:9px;background:#3a2c22;color:var(--card);min-height:44px}#apps a.on{background:var(--brass);color:var(--ink)}
 body.staff .own{display:none!important} /* owner-only controls; the server refuses them for staff too */
 .tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1}.tabs button.on{background:var(--brass);color:var(--ink)}
@@ -63,6 +63,7 @@ body.staff .own{display:none!important} /* owner-only controls; the server refus
 <div class="tabs"><button id="tOps" class="on">진행 상황</button><button id="tKey" class="own">정답표</button></div>
 <div id="tbar"><span>진행 시간</span><b id="tel">시작 전</b><button id="trs" class="own" type="button" hidden>⏱ 00:00부터 다시 세기</button></div>
 <div id="vbar"><span>조회판 영상</span><button data-v="intro">▶ 인트로</button><button data-v="outro">▶ 아웃트로</button><button data-v="pause">⏸ 멈춤</button><button data-v="play">▶ 재생</button><button data-v="again">⏮ 처음부터</button><button data-v="stop">⏹ 끄기</button></div>
+<div id="hqbar" class="hq-bar"></div>
 <div id="key" hidden></div>
 <div id="ops">
 <div class="grid" id="cards"></div>
@@ -74,6 +75,7 @@ body.staff .own{display:none!important} /* owner-only controls; the server refus
 </section>
 <div id="err" role="status"></div>
 </main>
+<script src="hq.js"></script>
 <script>
 {
 const API=(location.hostname==='localhost'&&new URLSearchParams(location.search).get('api'))||'https://love-letter-api.createmoa.workers.dev';
@@ -99,15 +101,17 @@ function draw(S){$('cards').innerHTML=S.deps.map((d,i)=>{const lk=d.fails>=MAXF;
   +'<div class="two own"><button data-a="resetdep" data-i="'+i+'"'+(armed==='resetdep'+i?' class="armed"':'')+'>'+(armed==='resetdep'+i?'한 번 더 누르면 초기화':'이 부서 초기화 (두드림·힌트·실패)')+'</button></div>'
   +(d.skipWait?'<div class="sent">건너뛰기 보냄 · 휴대폰 연락 기다리는 중</div>':'')
   +(d.hint?'<div class="sent">정답 보냄 · '+d.hint.replace(/[<>&]/g,'')+'</div>':'')
-  +'</div>'}).join('');
+  +hq.row(i)+'</div>'}).join('');
   const ul=$('hist');ul.textContent='';const hm=t=>new Date(t).toTimeString().slice(0,5);
   for(const n of S.notes.slice().reverse()){const li=document.createElement('li'),t=document.createElement('time'),m=document.createElement('span'),b=document.createElement('button');
     t.textContent=hm(n.t);m.textContent=n.msg;b.textContent='삭제';b.className='own';b.dataset.id=n.id;b.setAttribute('aria-label','공지 삭제: '+n.msg);li.append(t,m,b);ul.append(li)}}
 async function refresh(){if(!pass)return;try{const r=await call('/admin/state');if(r.status===401)return logout('번호가 다릅니다');if(!r.ok)throw 0;
-  const S=await r.json();lastS=S;startAt=S.startAt||0;skew=S.now-Date.now();tick();keep(pass,S.role);document.body.classList.toggle('staff',S.role!=='owner');$('who').textContent=S.role==='owner'?'· 관리자':'· 스태프';if(S.role!=='owner'&&!$('key').hidden)tab(false);$('bar').hidden=true;$('login').hidden=true;$('app').hidden=false;$('out').hidden=false;draw(S)}
+  const S=await r.json();lastS=S;hq.update(S);startAt=S.startAt||0;skew=S.now-Date.now();tick();keep(pass,S.role);document.body.classList.toggle('staff',S.role!=='owner');$('who').textContent=S.role==='owner'?'· 관리자':'· 스태프';if(S.role!=='owner'&&!$('key').hidden)tab(false);$('bar').hidden=true;$('login').hidden=true;$('app').hidden=false;$('out').hidden=false;draw(S)}
   catch(e){if(!$('app').hidden)$('bar').hidden=false;else $('err').textContent='서버에 연결할 수 없습니다'}}
 async function act(body){$('err').textContent='';try{const r=await call('/admin/action',body);if(r.status===401)return logout('번호가 다릅니다');if(!r.ok)throw 0;await refresh();return true}
   catch(e){$('err').textContent='실패했습니다. 연결을 확인하고 다시 눌러 주세요.'}}
+// 투입 코너 + 전체 소집 (shared with the desk page)
+const hq=HQ({call,bar:$('hqbar'),names:N,say:m=>{$('err').textContent=m;clearTimeout(errT);errT=setTimeout(()=>{$('err').textContent=''},5000)},after:refresh});let errT=0;
 $('out').onclick=()=>logout();
 $('go').onclick=()=>{pass=$('pass').value;$('pass').value='';$('err').textContent='';refresh()};
 $('pass').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});

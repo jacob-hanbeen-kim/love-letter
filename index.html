@@ -17,6 +17,8 @@ section{display:none}
 .btn:focus-visible,.key:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .back{background:none;border:0;color:var(--paper);opacity:.55;margin-top:18px;text-decoration:underline;min-height:44px;width:100%}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#smb{position:fixed;left:8px;right:8px;top:8px;z-index:30;background:var(--red);color:#fff;border:3px solid #fff;border-radius:14px;padding:14px 16px;font:800 20px/1.35 "Noto Sans KR",sans-serif;text-align:center;box-shadow:0 6px 24px #000a;word-break:keep-all}
+#smb b{display:block;font-size:15px;letter-spacing:.15em;margin-bottom:4px}#smb small{display:block;font-size:13px;font-weight:500;opacity:.85;margin-top:6px}
 </style></head><body><main>
 <style>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}</style>
 <section id="pick">
@@ -115,6 +117,7 @@ label{display:block;font-weight:800;margin-bottom:6px}
 <button class="btn" id="sclose" style="margin-top:22px;background:transparent;border:2px solid var(--brass);color:var(--paper)">닫기</button>
 </div></div>
 <div class="toast" id="toast" hidden role="status"></div>
+<div id="smb" hidden role="alert"><b>📣 전체 소집</b><span id="smbMsg"></span><small>눌러서 닫기</small></div>
 <div id="shot" aria-hidden="true" style="position:fixed;left:0;top:0;width:56px;height:56px;z-index:15"></div>
 <script>
 {
@@ -159,13 +162,17 @@ const sync=()=>{if(st.d<0)return;const d=st.d,v=st.n[d]||0;
   fetch(API+'/report',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({tok:TOK[d],taps:v,tele:v>=GOAL,fails:(st.f||{})[d]||0,delivered:!!(st.dv||{})[d],rs:(st.r||{})[d]||0,ep:st.ep??null}),signal:AbortSignal.timeout?AbortSignal.timeout(5000):undefined})
   .then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j.epoch==='number'&&j.epoch!==st.ep){ // HQ 전체 초기화: start over
     if(st.ep!=null){try{localStorage.setItem('telegraph2',JSON.stringify({ep:j.epoch}))}catch(e){}location.reload();return}st.ep=j.epoch;save()}
-    if(!j||typeof j.unlockSeq!=='number')return;let ch=false;const here=st.d===d;
+    summon(j);if(!j||typeof j.unlockSeq!=='number')return;let ch=false;const here=st.d===d;
     st.r=st.r||{};if(j.resetSeq>(st.r[d]||0)){st.r[d]=j.resetSeq;st.n[d]=0;(st.f=st.f||{})[d]=0;(st.dv=st.dv||{})[d]=false;delete (st.h=st.h||{})[d];if(here)st.read=null; // HQ reset this department
       (st.u=st.u||{})[d]=j.unlockSeq;(st.k=st.k||{})[d]=j.skipSeq;(st.hs=st.hs||{})[d]=j.hintSeq||0;ch=true;if(here){route();hintUI();toast('본부에서 이 부서를 처음부터 다시 시작했습니다')}}
     st.u=st.u||{};if(j.unlockSeq>(st.u[d]||0)){st.u[d]=j.unlockSeq;st.f=st.f||{};const was=st.f[d]||0;st.f[d]=0;ch=true;if(here){lockUI();if(was>=MAXF)$('err').textContent='본부에서 잠금을 풀었습니다'}}
     st.k=st.k||{};if(j.skipSeq>(st.k[d]||0)){st.k[d]=j.skipSeq;ch=true;if((st.n[d]||0)<GOAL){st.n[d]=GOAL;if(here&&$('tap').style.display==='block'){toast('본부에서 전보를 보냈습니다');tele()}}}
     st.h=st.h||{};st.hs=st.hs||{};if(typeof j.hint==='string'&&j.hint&&(j.hint!==st.h[d]||(j.hintSeq||0)>(st.hs[d]||0))){st.h[d]=j.hint;st.hs[d]=j.hintSeq||0;ch=true;if(here){hintUI();toast('본부 힌트 · '+j.hint)}}
     if(ch)save()}).catch(()=>{})};
+// 📣 전체 소집 from HQ: big banner + vibration, once per summon; only when the server answers
+const summon=j=>{if(!j||!('summon' in j))return;const s=j.summon,on=!!s&&j.now-s.at<90e3&&s.id!==st.smx;$('smb').hidden=!on;if(!on)return;
+  $('smbMsg').textContent=s.msg;if(s.id!==st.sm){st.sm=s.id;save();try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}}};
+$('smb').addEventListener('click',()=>{st.smx=st.sm;save();$('smb').hidden=true});
 const hintUI=()=>{const h=st.d>=0&&(st.h||{})[st.d];$('hint').hidden=!h;$('hint').textContent=h?'본부 힌트 · '+h:''};
 let toastT=0;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true},6000)};
 $('goDeliver').addEventListener('click',()=>{$('err').textContent='';show('deliver');lockUI()});

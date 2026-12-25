@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {start, fresh, report, action, board, upgrade, TOK} from './src/state.js';
+import {start, fresh, report, action, board, upgrade, TOK, CORNER_MS, keySections} from './src/state.js';
 
 let S = fresh();
 assert.deepEqual(report(S, {tok: 'nope'}, 1), {error: 'tok'});
 assert.deepEqual(report(S, null, 1), {error: 'tok'});
-assert.deepEqual(report(S, {tok: TOK[0], taps: 100, fails: 1}, 1), {unlockSeq: 0, skipSeq: 0, hint: null, hintSeq: 0, resetSeq: 0, epoch: 0});
+assert.deepEqual(report(S, {tok: TOK[0], taps: 100, fails: 1}, 1), {unlockSeq: 0, skipSeq: 0, hint: null, hintSeq: 0, resetSeq: 0, epoch: 0, summon: null, now: 1});
 report(S, {tok: TOK[0], taps: 50, fails: 2}, 2);
 assert.equal(S.deps[0].taps, 100, 'taps keep max');
 assert.equal(S.deps[0].fails, 2, 'fails = reported');
@@ -24,7 +24,7 @@ assert.ok(action(S, {type: 'zzz'}, 8).error);
 S.deps[2].fails = 3;
 assert.deepEqual(action(S, {type: 'unlock', d: 2}, 9), {ok: true});
 assert.equal(S.deps[2].unlockSeq, 1); assert.equal(S.deps[2].fails, 0);
-assert.deepEqual(report(S, {tok: TOK[2]}, 10), {unlockSeq: 1, skipSeq: 0, hint: null, hintSeq: 0, resetSeq: 0, epoch: 0});
+assert.deepEqual(report(S, {tok: TOK[2]}, 10), {unlockSeq: 1, skipSeq: 0, hint: null, hintSeq: 0, resetSeq: 0, epoch: 0, summon: null, now: 10});
 
 S = fresh(); // remote skip + reveal answer to one department
 assert.deepEqual(action(S, {type: 'skip', d: 4}, 1), {ok: true});
@@ -116,8 +116,43 @@ for (let d = 0; d < 10; d++) action(S, {type: 'stage', d, v: 3}, 1);
 assert.equal(S.fin, true);
 action(S, {type: 'fin', on: false}, 2); action(S, {type: 'stage', d: 0, v: 3}, 3);
 assert.equal(S.fin, false);
-assert.deepEqual(Object.keys(board(S)).sort(), ['epoch', 'fin', 'notes', 'stageTimes', 'stages', 'startAt', 'vc']);
+assert.deepEqual(Object.keys(board(S)).sort(), ['corner', 'epoch', 'fin', 'notes', 'stageTimes', 'stages', 'startAt', 'summon', 'vc']);
 action(S, {type: 'reset'}, 4); assert.deepEqual(S, {...fresh(), epoch: 1}, 'reset = fresh state, epoch bumped');
+
+S = fresh(); // 우편 투입 코너: once per 10 min per department, server clock
+const M = CORNER_MS;
+assert.deepEqual(action(S, {type: 'corner_try', d: 2, success: true}, 1000), {ok: true, stamp: 1});
+assert.deepEqual(action(S, {type: 'corner_try', d: 2, success: false}, 1000 + M - 5000), {error: 'wait', left: 5000}, 'too soon: time left');
+assert.deepEqual(action(S, {type: 'corner_try', d: 3, success: false}, 2000), {ok: true, stamp: 0}, 'other departments are separate');
+assert.deepEqual(action(S, {type: 'corner_try', d: 2, success: false}, 1000 + M), {ok: true, stamp: 0}, 'after 10 min: allowed');
+assert.deepEqual(board(S).corner.last.slice(0, 4), [null, null, 1000 + M, 2000]);
+assert.deepEqual(action(S, {type: 'corner_undo', d: 2}, 1), {ok: true, stamp: 0});
+assert.deepEqual(action(S, {type: 'corner_undo', d: 2}, 1), {ok: true, stamp: -1}, 'undoing a success takes the stamp back');
+assert.deepEqual(action(S, {type: 'corner_undo', d: 2}, 1), {error: 'none'});
+assert.deepEqual(action(S, {type: 'corner_try', d: 2, success: true}, 5000), {ok: true, stamp: 1}, 'after undo: may try again at once');
+action(S, {type: 'corner_open', on: false}, 1);
+assert.deepEqual(action(S, {type: 'corner_try', d: 9, success: true}, 9e9), {error: 'closed'});
+action(S, {type: 'corner_open', on: true}, 1); action(S, {type: 'corner_show', on: true}, 1);
+assert.deepEqual([board(S).corner.open, board(S).corner.show], [true, true]);
+assert.deepEqual(action(S, {type: 'corner_try', d: 0, success: true}, 100, {cornerMs: 10e3}), {ok: true, stamp: 1});
+assert.equal(action(S, {type: 'corner_try', d: 0, success: true}, 100 + 10e3, {cornerMs: 10e3}).ok, true, 'dev flag: shorter wait');
+assert.ok(action(S, {type: 'corner_try', d: 10}, 1).error && action(S, {type: 'corner_undo', d: -1}, 1).error);
+
+S = fresh(); // 전체 소집
+assert.ok(action(S, {type: 'summon', msg: '  '}, 1).error, 'empty summon rejected');
+action(S, {type: 'summon', msg: '체크포인트 1'}, 50);
+assert.deepEqual(board(S).summon, {id: 1, msg: '체크포인트 1', at: 50});
+assert.deepEqual(report(S, {tok: TOK[1]}, 60).summon, {id: 1, msg: '체크포인트 1', at: 50}, 'phones see it too');
+action(S, {type: 'summon_end'}, 70); assert.equal(board(S).summon, null);
+action(S, {type: 'summon', msg: 'x'.repeat(500)}, 80); assert.equal(S.summon.id, 2); assert.equal(S.summon.msg.length, 120);
+action(S, {type: 'reset'}, 90); assert.equal(S.summon, null); assert.equal(S.sid, 2, 'ids keep growing after a reset');
+const old6 = fresh(); delete old6.corner; delete old6.summon; delete old6.sid; upgrade(old6);
+assert.ok(old6.corner.open && old6.corner.deps.length === 10 && old6.summon === null && old6.sid === 0);
+
+// answer key: sections split over KEY_n for size are joined back by title; order by number; bad JSON skipped
+const sec = (t, r) => JSON.stringify({t, h: ['a'], r});
+assert.deepEqual(keySections({KEY_10: sec('C', [[5]]), KEY_2: sec('B', [[2]]), KEY_3: sec('B', [[3]]), KEY_1: sec('A', [[1]]), KEY_4: '{bad', ADMIN_PASS: 'x'}),
+  [{t: 'A', h: ['a'], r: [[1]]}, {t: 'B', h: ['a'], r: [[2], [3]]}, {t: 'C', h: ['a'], r: [[5]]}]);
 console.log('unit ok');
 
 const B = process.env.BASE;
@@ -134,8 +169,8 @@ if (B) {
   r = await f('/report', {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: JSON.stringify({tok: TOK[4], taps: 7, delivered: true})});
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('access-control-allow-origin'), O);
-  const rj = await r.json(); assert.equal(typeof rj.epoch, "number"); delete rj.epoch;
-  assert.deepEqual(rj, {unlockSeq: 0, skipSeq: 0, hint: null, hintSeq: 0, resetSeq: 0});
+  const rj = await r.json(); assert.equal(typeof rj.epoch, "number"); assert.ok(rj.now); delete rj.epoch; delete rj.now;
+  assert.deepEqual(rj, {unlockSeq: 0, skipSeq: 0, hint: null, hintSeq: 0, resetSeq: 0, summon: null});
   assert.equal((await f('/report', {method: 'POST', body: '{"tok":"bad"}'})).status, 400);
   assert.equal((await f('/report', {method: 'POST', body: 'not json'})).status, 400);
   const b = await (await f('/board')).json();
@@ -169,6 +204,23 @@ if (B) {
   assert.equal((await post('/desk/reset', A, {pass: 'wrong'})).status, 403, 'owner must retype the password');
   assert.equal((await post('/desk/reset', A, {pass: 'testpass'})).status, 200);
   assert.deepEqual((await (await f('/desk/state', {headers: ST})).json()).log, [], 'desk reset clears the log');
+  // corner + summon: staff may run them; the wait is 409 with time left; a success adds +1 to that group's desk stamp ledger
+  r = await post('/admin/action', ST, {type: 'corner_try', d: 5, success: true}); assert.equal(r.status, 200); const ct = await r.json(); assert.ok(ct.now);
+  r = await post('/admin/action', ST, {type: 'corner_try', d: 5, success: true}); assert.equal(r.status, 409);
+  const w = await r.json(); assert.equal(w.error, 'wait'); assert.ok(w.left > 0 && w.left <= 10e3, 'CORNER_SEC=10 in .dev.vars');
+  let dsk = await (await f('/desk/state', {headers: ST})).json(); const g5 = dsk.groups.indexOf(5) + 1;
+  assert.equal(dsk.n[g5 + ':stamp'], 1, 'stamp recorded for the group of department 5'); assert.equal(dsk.log[0].by, '투입 코너');
+  assert.equal(dsk.corner.deps[5].tries.length, 1); assert.equal(dsk.cornerMs, 10e3);
+  assert.equal((await post('/admin/action', ST, {type: 'corner_undo', d: 5})).status, 200);
+  dsk = await (await f('/desk/state', {headers: ST})).json(); assert.equal(dsk.n[g5 + ':stamp'], 0, 'undo takes the stamp back');
+  assert.equal((await post('/admin/action', ST, {type: 'corner_open', on: false})).status, 200);
+  assert.equal((await post('/admin/action', ST, {type: 'corner_try', d: 1, success: false})).status, 409, 'closed');
+  assert.equal((await post('/admin/action', ST, {type: 'summon', msg: '체크포인트 1'})).status, 200, 'staff: summon');
+  const bb = await (await f('/board')).json();
+  assert.equal(bb.summon.msg, '체크포인트 1'); assert.equal(bb.corner.open, false); assert.equal(bb.cornerMs, 10e3); assert.ok(bb.now);
+  assert.equal((await post('/admin/action', ST, {type: 'summon_end'})).status, 200);
+  assert.equal((await (await f('/board')).json()).summon, null);
+  await post('/desk/reset', A, {pass: 'testpass'});
   await f('/admin/action', {method: 'POST', headers: A, body: JSON.stringify({type: 'reset'})});
   console.log('http ok');
 }

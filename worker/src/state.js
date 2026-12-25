@@ -10,7 +10,13 @@ export const NOTICES = [ // [stage, departments at or past it, message]
 export const fresh = () => ({
   deps: TOK.map(() => ({taps: 0, tele: false, fails: 0, delivered: false, stage: 0,
     stageTime: [null, null, null, null], unlockSeq: 0, skipSeq: 0, hint: null, hintSeq: 0, resetSeq: 0, skipWait: false, lastSeen: null})),
-  notes: [], nid: 0, shown: [], fin: false, epoch: 0, startAt: null, vc: {seq: 0, cmd: ''}});
+  notes: [], nid: 0, shown: [], fin: false, epoch: 0, startAt: null, vc: {seq: 0, cmd: ''},
+  corner: freshCorner(), summon: null, sid: 0});
+
+// 우편 투입 코너: each department may try once per CORNER_MS (server clock); tries are kept so the last one can be undone
+export const CORNER_MS = 10 * 60e3;
+const freshCorner = () => ({open: true, show: false, deps: TOK.map(() => ({tries: []}))});
+const lastTry = S => S.corner.deps.map(c => c.tries.length ? c.tries[c.tries.length - 1].t : null);
 
 // notices are kept as a history ({id, t, msg}, oldest first); state saved before that only had `msg`
 export function upgrade(S) {
@@ -20,6 +26,9 @@ export function upgrade(S) {
   if (!Number.isInteger(S.epoch)) S.epoch = 0;
   if (S.startAt === undefined) S.startAt = null;
   if (!S.vc) S.vc = {seq: 0, cmd: ''};
+  if (!S.corner) S.corner = freshCorner();
+  if (S.summon === undefined) S.summon = null;
+  if (!Number.isInteger(S.sid)) S.sid = 0;
   for (const d of S.deps) { if (!Number.isInteger(d.skipSeq)) d.skipSeq = 0; if (d.hint === undefined) d.hint = null; if (!Number.isInteger(d.hintSeq)) d.hintSeq = 0; if (!Number.isInteger(d.resetSeq)) d.resetSeq = 0; }
   return S;
 }
@@ -52,7 +61,7 @@ export function report(S, b, now) {
     if (D.taps >= 2500) D.skipWait = false;
     if (b.delivered && !D.delivered) { D.delivered = true; if (D.stage < 2) setStage(S, d, 2, now); }
   }
-  return {unlockSeq: D.unlockSeq, skipSeq: D.skipSeq, hint: D.hint, hintSeq: D.hintSeq, resetSeq: D.resetSeq, epoch: S.epoch};
+  return {unlockSeq: D.unlockSeq, skipSeq: D.skipSeq, hint: D.hint, hintSeq: D.hintSeq, resetSeq: D.resetSeq, epoch: S.epoch, summon: S.summon, now};
 }
 
 // public, from the board's start button: sets the game timer once, never moves a running one
@@ -101,11 +110,40 @@ export function action(S, b, now, opts = {}) {
       break;
     }
     case 'video': if (!VCMD.includes(b.cmd)) return {error: 'cmd'}; S.vc = {seq: S.vc.seq + 1, cmd: b.cmd}; break; // board runs it on its next poll
+    case 'corner_try': { // returns stamp: +1 so the desk's 우표 장부 records the stamp handed over
+      if (!okDep(b.d)) return {error: 'bad'};
+      if (!S.corner.open) return {error: 'closed'};
+      const T = S.corner.deps[b.d].tries, last = lastTry(S)[b.d], ms = opts.cornerMs || CORNER_MS;
+      if (last && now - last < ms) return {error: 'wait', left: last + ms - now};
+      T.push({t: now, ok: !!b.success}); if (T.length > 50) T.shift();
+      return {ok: true, stamp: b.success ? 1 : 0};
+    }
+    case 'corner_undo': { // a mistaken tap: the department may try again right away (unless an earlier try is still recent)
+      if (!okDep(b.d)) return {error: 'bad'};
+      const x = S.corner.deps[b.d].tries.pop();
+      if (!x) return {error: 'none'};
+      return {ok: true, stamp: x.ok ? -1 : 0};
+    }
+    case 'corner_open': S.corner.open = !!b.on; break;
+    case 'corner_show': S.corner.show = !!b.on; break; // the board's small corner table
+    case 'summon': {
+      const m = String(b.msg || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120);
+      if (!m) return {error: 'empty'};
+      S.summon = {id: ++S.sid, msg: m, at: now}; break;
+    }
+    case 'summon_end': S.summon = null; break;
     case 'timer': S.startAt = now; break; // HQ: 진행 시간 restarts from 00:00
-    case 'reset': { const epoch = (S.epoch || 0) + 1; Object.assign(S, fresh(), {epoch}); break; } // epoch tells the board to clear its timer
+    case 'reset': { const epoch = (S.epoch || 0) + 1, sid = S.sid; Object.assign(S, fresh(), {epoch, sid}); break; } // epoch tells the board to clear its timer
     default: return {error: 'type'};
   }
   return {ok: true};
 }
 
-export const board = S => ({stages: S.deps.map(d => d.stage), stageTimes: S.deps.map(d => d.stageTime), notes: S.notes, fin: S.fin, epoch: S.epoch, startAt: S.startAt, vc: S.vc});
+export const board = S => ({stages: S.deps.map(d => d.stage), stageTimes: S.deps.map(d => d.stageTime), notes: S.notes, fin: S.fin, epoch: S.epoch, startAt: S.startAt, vc: S.vc,
+  corner: {open: S.corner.open, show: S.corner.show, last: lastTry(S)}, summon: S.summon});
+
+// answer key: KEY_1, KEY_2, ... each one JSON section {t, h, r}; consecutive parts with the same title are one section split for size
+export const keySections = env => Object.keys(env).filter(k => /^KEY_\d+$/.test(k)).sort((a, b) => a.slice(4) - b.slice(4))
+  .flatMap(k => { try { return [JSON.parse(env[k])]; } catch { return []; } })
+  .reduce((out, s) => { const p = out[out.length - 1];
+    if (p && s && p.t === s.t && Array.isArray(p.r) && Array.isArray(s.r)) p.r = p.r.concat(s.r); else out.push(s); return out; }, []);

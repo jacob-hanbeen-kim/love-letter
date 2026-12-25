@@ -77,6 +77,8 @@ li.undone span{text-decoration:line-through;color:var(--soft)}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .tools>*{flex:1 1 160px}
 .warn{background:#f7d9d3;border-color:var(--red);color:var(--red)}
+#hqd{margin:0 0 10px;border:2px solid var(--ink);border-radius:10px;background:var(--card);padding:6px 10px}#hqd summary{font-weight:800;min-height:36px;display:flex;align-items:center;cursor:pointer}
+.hqgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 14px;padding-bottom:6px}
 @media (min-width:900px){body{font-size:17px}}
 </style></head><body>
 <div id="top">
@@ -87,7 +89,7 @@ li.undone span{text-decoration:line-through;color:var(--soft)}
 <main>
 <section id="login" class="box" hidden><h2>본부 데스크</h2><input id="pass" type="password" placeholder="본부 암호 (스태프 또는 관리자)" autocomplete="current-password"><button id="go" style="width:100%;margin-top:10px;background:var(--navy);color:#fff;border-color:var(--navy)">열기</button><p id="lerr" style="color:var(--red);min-height:1.4em"></p></section>
 <section id="pick" class="box" hidden><h2>이름을 골라 주세요</h2><div class="names" id="names"></div></section>
-<section id="board" hidden><div class="secs" id="secs"></div><div class="tw"><table id="tbl"></table></div>
+<section id="board" hidden><div id="hqbar" class="hq-bar"></div><details id="hqd"><summary>🎯 우편 투입 코너 · 부서별 10분에 한 번</summary><div id="hqrows" class="hqgrid"></div></details><div class="secs" id="secs"></div><div class="tw"><table id="tbl"></table></div>
   <p class="tip" style="margin-top:8px">그룹 이름을 누르면 그 그룹의 규칙 버튼·우표·메모·로그가 열립니다. 칸을 길게 누르면 누가 언제 했는지 자세히 보입니다.</p></section>
 <section id="log" hidden><h2 style="margin:4px 0 8px">로그 <small style="font-size:14px;color:var(--soft)">최근 것이 위</small></h2><ul id="logl"></ul>
   <div class="tools"><a href="print/" id="aPrint"><button style="width:100%">🖨 종이 백업 표</button></a><button id="exJ">상태 내보내기 (JSON)</button><button id="exC">로그 내보내기 (CSV)</button></div>
@@ -99,6 +101,7 @@ li.undone span{text-decoration:line-through;color:var(--soft)}
 <div id="sheet" hidden><div id="sheetIn"></div></div>
 <div id="toast" hidden role="status"></div>
 <script src="desk-config.js"></script>
+<script src="../admin/hq.js"></script>
 <script>
 {
 const C=window.DESK,API=(location.hostname==='localhost'&&new URLSearchParams(location.search).get('api'))||'https://love-letter-api.createmoa.workers.dev';
@@ -156,7 +159,12 @@ function cell(V,g,id){const it=ITEMS[id];
   const info=m?esc(m.by)+' '+hm(m.t):s&&s.auto?'게임 진행':'';
   return '<button class="ck'+(m?' on':s&&s.auto?' auto':'')+(m&&m.pend?' pend':'')+'" data-set="'+(m?0:1)+'" data-g="'+g+'" data-i="'+id+'" aria-pressed="'+(!!s)+'" aria-label="그룹 '+g+' '+esc(it.label)+'" data-info="'+esc(m?it.label+' · '+m.by+' · '+new Date(m.t).toLocaleTimeString('ko-KR'):s&&s.auto?it.label+' · 게임 진행 화면 단계에서 자동':it.label)+'" title="">'
     +'<span class="m">'+(s?'✓':'□')+'</span><small>'+(info||'&nbsp;')+'</small></button>'}
+const hq=HQ({call,bar:$('hqbar'),names:C.DEPTS,say:toast,after:()=>poll()});
 function render(){if(!srv)return;const V=view();
+  // 투입 코너 rows, in group order (the corner staff see envelopes labelled by group)
+  hq.update(srv);
+  const hk=JSON.stringify(srv.groups);if($('hqrows').dataset.k!==hk&&srv.corner){$('hqrows').dataset.k=hk;
+    $('hqrows').innerHTML=Array.from({length:10},(_,i)=>{const d=srv.groups?srv.groups[i]:null;return d==null?'':hq.row(d,'그룹 '+(i+1)+' · '+C.DEPTS[d])}).join('')}
   // summary
   let used=0;for(let g=1;g<=10;g++)used+=V.n[g+':stamp']||0;$('sStamp').textContent=C.STAMPS-used;$('sStampAll').textContent=C.STAMPS;
   $('sDone').textContent=Object.entries(C.DONE).map(([p,id])=>{let k=0;for(let g=1;g<=10;g++)if(isOn(V,g,id))k++;return p.toUpperCase()+' '+k+'/10'}).join(' · ');
@@ -184,6 +192,7 @@ function sheet(g){openG=g;const V=view(),n=gname(g);let h='<h2><span>'+n.g+(n.d?
     if(s.id==='all'){const b=V.n[g+':stamp']||0;h+='<div class="it" style="display:block"><b>우표 장부</b> <small style="color:var(--soft)">이 그룹 잔액(준 것 − 받은 것) · 전체 남은 '+$('sStamp').textContent+'장</small><div class="ledger"><button data-add="-1" data-g="'+g+'" data-i="stamp" data-label="우표 받음">− 받음</button><b>'+b+'</b><button data-add="1" data-g="'+g+'" data-i="stamp" data-label="우표 줌">+ 줌</button></div></div>'
       +'<div class="it" style="display:block"><b>메모</b><input id="memo" maxlength="120" placeholder="예: 부서장 이름 민지" value="'+esc(V.memo[g]?V.memo[g].text:'')+'"></div>'}
     h+='</div>'}
+  {const d=srv.groups?srv.groups[g-1]:null;if(d!=null&&srv.corner)h+='<div class="sec" style="--c:#c0392b">'+hq.row(d)+'</div>'}
   h+='<div class="sec" style="--c:#3a2a1f"><h3>이 그룹 로그</h3><ul id="glog">'+(srv.log.filter(e=>e.g===g).map(logLine).join('')||'<li>기록 없음</li>')+'</ul></div>';
   if(document.activeElement&&document.activeElement.id==='memo')return; // don't redraw under someone typing a memo
   $('sheetIn').innerHTML=h;$('sheet').hidden=false}
