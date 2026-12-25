@@ -106,7 +106,8 @@ const $=i=>document.getElementById(i),esc=s=>String(s==null?'':s).replace(/[&<>"
 const ls={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 if(API!=='https://love-letter-api.createmoa.workers.dev'){const q='?api='+encodeURIComponent(API);$('aAdmin').href+=q;$('aDesk').href+=q;$('aPrint').href+=q}
 // one login for desk and admin (same site): the password stays in this browser only; the server decides the role
-let pass=ls.get('llPass',''),role='',name=ls.get('deskName',''),srv=null,Q=ls.get('deskQ',[]),seq=0,accepted=0,sending=false,online=true,sec=ls.get('deskSec','p1'),openG=0;
+let pass=(()=>{for(const st of [sessionStorage,localStorage]){try{const p=JSON.parse(st.getItem('llPass')||'""');if(p)return p}catch(e){}}return ''})(),role='',name=ls.get('deskName',''),srv=null,Q=ls.get('deskQ',[]),seq=0,accepted=0,sending=false,online=true,sec=ls.get('deskSec','p1'),openG=0;
+const keep=(p,r)=>{try{sessionStorage.setItem('llPass',JSON.stringify(p));if(p&&r==='staff')localStorage.setItem('llPass',JSON.stringify(p));else localStorage.removeItem('llPass')}catch(e){}}; // owner password: this tab only
 const ITEMS={};C.SECTIONS.forEach(s=>s.items.forEach(it=>{ITEMS[it.id]={...it,sec:s}}));
 const RULES={};C.SECTIONS.forEach(s=>s.rules.forEach(r=>{RULES[r.id]={...r,sec:s}}));
 const call=(path,body)=>fetch(API+path,{method:body?'POST':'GET',headers:Object.assign({Authorization:'Bearer '+encodeURIComponent(pass)},body?{'Content-Type':'application/json'}:{}),
@@ -133,10 +134,10 @@ async function flush(){if(sending||!Q.length)return;sending=true;const batch=Q.s
   if(Q.length&&online)flush()}
 async function poll(){if(!pass)return;if(Q.length)return flush();const s=++seq;
   try{const r=await call('/desk/state');if(r.status===401)return logout(srv?'암호가 바뀌었습니다. 다시 로그인해 주세요':'암호가 다릅니다');if(!r.ok)throw 0;
-    const j=await r.json();ls.set('llPass',pass);conn(true);if(!srv){srv=j;role=j.role;start()}accept(j,s)}
+    const j=await r.json();keep(pass,j.role);conn(true);if(!srv){srv=j;role=j.role;start()}accept(j,s)}
   catch(e){conn(false);if(!srv){$('lerr').textContent='서버에 연결할 수 없습니다'}}}
 function conn(ok){online=ok;$('off').hidden=ok||!srv;$('dot').classList.toggle('off',!ok);$('sConn').textContent=ok?'연결됨':'끊김';$('q').textContent=Q.length?'보낼 것 '+Q.length+'개':''}
-function logout(m){pass='';srv=null;ls.set('llPass','');ls.set('deskSrv',null);show();$('lerr').textContent=m||''}
+function logout(m){pass='';srv=null;keep('');ls.set('deskSrv',null);show();$('lerr').textContent=m||''}
 
 // ---- screens ----
 function show(){const logged=!!srv;$('login').hidden=logged;$('sum').hidden=!logged;$('me').hidden=!logged;
@@ -214,7 +215,7 @@ const save=(text,type,fn)=>{const a=document.createElement('a');a.href=URL.creat
 const stamp=()=>new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
 async function exp(){const r=await call('/desk/export');if(!r.ok)throw 0;return r.json()}
 $('exJ').onclick=()=>exp().then(j=>save(JSON.stringify(j,null,1),'application/json','desk-'+stamp()+'.json')).catch(()=>toast('내보내기 실패'));
-$('exC').onclick=()=>exp().then(j=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+$('exC').onclick=()=>exp().then(j=>{const q=v=>{let s=String(v==null?'':v);if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
   const rows=[['번호','시간','스태프','그룹','부서','내용','되돌림'].map(q).join(',')].concat(j.log.map(e=>[e.id,new Date(e.t).toLocaleString('ko-KR'),e.by,e.g,j.groups[e.g-1]==null?'':C.DEPTS[j.groups[e.g-1]],what(e),e.undone||''].map(q).join(',')));
   save('﻿'+rows.join('\n'),'text/csv','desk-log-'+stamp()+'.csv')}).catch(()=>toast('내보내기 실패'));
 $('rgo').onclick=async()=>{const p=$('rpass').value;if(!p)return toast('관리자 암호를 입력해 주세요');if(!confirm('데스크 기록을 모두 지울까요? 되돌릴 수 없습니다.'))return;

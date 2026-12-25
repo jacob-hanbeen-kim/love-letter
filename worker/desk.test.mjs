@@ -39,6 +39,8 @@ for (const bad of [{kind: 'set', g: 0, items: ['x'], v: true}, {kind: 'set', g: 
   {kind: 'set', g: 1, items: [], v: true}, {kind: 'nope', g: 1}, {kind: 'add', g: 1, item: 'stamp', d: 1, by: ''}])
   assert.equal(applyOp(D, {id: 'v' + Math.random(), by: '본부 1', ...bad}, 1).res, 'bad', JSON.stringify(bad));
 assert.equal(applyOp(D, {id: 'x', by: 'x'.repeat(30), kind: 'add', g: 1, item: 'stamp', d: 1}, 1).res, 'bad', 'long name');
+for (const by of ['=HYPERLINK("x")', '+1', '-1', '@a', ' 본부'])
+  assert.equal(applyOp(D, {id: 'f' + by, by, kind: 'add', g: 1, item: 'stamp', d: 1}, 1).res, 'bad', 'formula-like name ' + by);
 assert.ok(D.ids.length <= 500);
 
 // GROUPS secret: 10 letters, group n -> department letter (made-up order here; the real one is only in the secret)

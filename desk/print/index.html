@@ -35,7 +35,7 @@ small.who{display:block;font-size:8px;color:#555}
 {
 const C=window.DESK,API=(location.hostname==='localhost'&&new URLSearchParams(location.search).get('api'))||'https://love-letter-api.createmoa.workers.dev';
 const $=i=>document.getElementById(i),esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let pass='';try{pass=JSON.parse(localStorage.getItem('llPass')||'""')||''}catch(e){}
+let pass=(()=>{for(const st of [sessionStorage,localStorage]){try{const p=JSON.parse(st.getItem('llPass')||'""');if(p)return p}catch(e){}}return ''})();
 let st=null,groups=Array(10).fill(null);try{const c=JSON.parse(localStorage.getItem('deskSrv')||'null');if(c){groups=c.groups||groups;st=null}}catch(e){}
 const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 function draw(S){const cols=C.SECTIONS.flatMap(s=>s.items.map(it=>({it,s})));

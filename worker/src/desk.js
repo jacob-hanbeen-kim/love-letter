@@ -20,7 +20,7 @@ export function parseGroups(s) {
 
 const ITEM = /^[a-z0-9_]{1,30}$/;
 const okG = g => Number.isInteger(g) && g >= 1 && g <= 10;
-const okBy = b => typeof b === 'string' && b.trim().length >= 1 && b.length <= 20;
+const okBy = b => typeof b === 'string' && /^[\p{L}\p{N}][\p{L}\p{N} ]{0,19}$/u.test(b);
 const clean = s => String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').trim();
 
 function setItems(D, g, items, vals) { items.forEach((k, i) => { if (vals[i]) D.c[g + ':' + k] = vals[i]; else delete D.c[g + ':' + k]; }); }

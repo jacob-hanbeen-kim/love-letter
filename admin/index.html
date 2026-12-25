@@ -56,7 +56,7 @@ body.staff .own{display:none!important} /* owner-only controls; the server refus
 #key th{background:#e8d8b8}#key td:not(:first-child){min-width:120px}#key td:first-child{font-weight:800;white-space:nowrap}
 </style></head><body><main>
 <nav id="apps"><a id="aDesk" href="../desk/">본부 데스크</a><a class="on" href="./">게임 진행</a><a id="aLog" href="../desk/#log">로그</a></nav>
-<h1>사랑우체국 본부 <small id="who" style="font-size:14px;color:#c9b48f"></small></h1>
+<h1>사랑우체국 본부 <small id="who" style="font-size:14px;color:#c9b48f"></small> <button id="out" type="button" hidden style="font-size:13px;padding:4px 10px">로그아웃</button></h1>
 <div id="bar" hidden>서버 연결 끊김 · 다시 시도 중</div>
 <section id="login"><input id="pass" type="password" placeholder="본부 암호 (스태프 또는 관리자)" autocomplete="current-password"><button class="p" id="go" style="width:100%;margin-top:10px">열기</button></section>
 <section id="app" hidden>
@@ -81,14 +81,14 @@ const N=['분류과','소포과','등기과','전보과','국제우편과','우�
 const STAT=['접수','분류 완료','수신인 확인','배달 완료'],GOAL=2500,MAXF=3;
 const $=i=>document.getElementById(i);
 let startAt=0,skew=0,tArm=0;
-let pass='',armed='',armT=0,lastS=null;try{pass=JSON.parse(localStorage.getItem('llPass')||'""')||''}catch(e){}
-const keep=p=>{try{localStorage.setItem('llPass',JSON.stringify(p))}catch(e){}};
+let pass=(()=>{for(const st of [sessionStorage,localStorage]){try{const p=JSON.parse(st.getItem('llPass')||'""');if(p)return p}catch(e){}}return ''})(),armed='',armT=0,lastS=null;
+const keep=(p,r)=>{try{sessionStorage.setItem('llPass',JSON.stringify(p));if(p&&r==='staff')localStorage.setItem('llPass',JSON.stringify(p));else localStorage.removeItem('llPass')}catch(e){}}; // owner password: this tab only
 if(API!=='https://love-letter-api.createmoa.workers.dev'){const q='?api='+encodeURIComponent(API);$('aDesk').href='../desk/'+q;$('aLog').href='../desk/'+q+'#log'}
 const call=(path,body)=>fetch(API+path,{method:body?'POST':'GET',
   headers:Object.assign({Authorization:'Bearer '+encodeURIComponent(pass)},body?{'Content-Type':'application/json'}:{}),
   body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});
 const ago=(t,now)=>{if(!t)return'기록 없음';const s=Math.max(0,Math.round((now-t)/1000));return s<60?s+'초 전':Math.floor(s/60)+'분 전'};
-function logout(m){pass='';$('key').textContent='';keep('');$('app').hidden=true;$('login').hidden=false;$('bar').hidden=true;$('err').textContent=m||''}
+function logout(m){pass='';$('key').textContent='';keep('');try{localStorage.removeItem('deskSrv')}catch(e){}$('app').hidden=true;$('out').hidden=true;$('login').hidden=false;$('bar').hidden=true;$('err').textContent=m||''}
 function draw(S){$('cards').innerHTML=S.deps.map((d,i)=>{const lk=d.fails>=MAXF;return '<div class="c'+(lk?' lk':'')+'"><h2><span>'+N[i]+'</span><span>'+(lk?'🔒 잠김':'')+'</span></h2>'
   +'<div class="stg"><button data-a="stage" data-i="'+i+'" data-v="'+(d.stage-1)+'" aria-label="이전 단계">◀</button><b>'+d.stage+' · '+STAT[d.stage]+'</b><button class="p" data-a="stage" data-i="'+i+'" data-v="'+(d.stage+1)+'">다음 ▶</button></div>'
   +'<div class="info"><span>두드림 '+d.taps+' / '+GOAL+'</span><span>'+(d.tele?'✉ 전보 도착':'✉ 전보 전')+'</span><span>실패 '+d.fails+'/'+MAXF+'</span>'+(d.delivered?'<span>편지 배달됨</span>':'')+'</div>'
@@ -104,10 +104,11 @@ function draw(S){$('cards').innerHTML=S.deps.map((d,i)=>{const lk=d.fails>=MAXF;
   for(const n of S.notes.slice().reverse()){const li=document.createElement('li'),t=document.createElement('time'),m=document.createElement('span'),b=document.createElement('button');
     t.textContent=hm(n.t);m.textContent=n.msg;b.textContent='삭제';b.className='own';b.dataset.id=n.id;b.setAttribute('aria-label','공지 삭제: '+n.msg);li.append(t,m,b);ul.append(li)}}
 async function refresh(){if(!pass)return;try{const r=await call('/admin/state');if(r.status===401)return logout('번호가 다릅니다');if(!r.ok)throw 0;
-  const S=await r.json();lastS=S;startAt=S.startAt||0;skew=S.now-Date.now();tick();keep(pass);document.body.classList.toggle('staff',S.role!=='owner');$('who').textContent=S.role==='owner'?'· 관리자':'· 스태프';if(S.role!=='owner'&&!$('key').hidden)tab(false);$('bar').hidden=true;$('login').hidden=true;$('app').hidden=false;draw(S)}
+  const S=await r.json();lastS=S;startAt=S.startAt||0;skew=S.now-Date.now();tick();keep(pass,S.role);document.body.classList.toggle('staff',S.role!=='owner');$('who').textContent=S.role==='owner'?'· 관리자':'· 스태프';if(S.role!=='owner'&&!$('key').hidden)tab(false);$('bar').hidden=true;$('login').hidden=true;$('app').hidden=false;$('out').hidden=false;draw(S)}
   catch(e){if(!$('app').hidden)$('bar').hidden=false;else $('err').textContent='서버에 연결할 수 없습니다'}}
 async function act(body){$('err').textContent='';try{const r=await call('/admin/action',body);if(r.status===401)return logout('번호가 다릅니다');if(!r.ok)throw 0;await refresh();return true}
   catch(e){$('err').textContent='실패했습니다. 연결을 확인하고 다시 눌러 주세요.'}}
+$('out').onclick=()=>logout();
 $('go').onclick=()=>{pass=$('pass').value;$('pass').value='';$('err').textContent='';refresh()};
 $('pass').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
 $('cards').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const d=+b.dataset.i,a=b.dataset.a;
