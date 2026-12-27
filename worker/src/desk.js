@@ -10,7 +10,7 @@
 export const deskFresh = () => ({c: {}, n: {}, memo: {}, lid: 0, ids: [], v: 0});
 
 // admin actions only the owner (ADMIN_PASS) may run; staff (STAFF_PASS) get everything else
-export const OWNER_ACTIONS = ['reset', 'resetdep', 'delnote', 'timer'];
+export const OWNER_ACTIONS = ['reset', 'resetdep', 'delnote'];
 
 // GROUPS secret: 10 letters, group 1..10 -> department letter A..J (A 분류과 = index 0). Missing/bad -> unknown.
 export function parseGroups(s) {

@@ -40,7 +40,7 @@ input{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--brass
 #hist button{min-height:36px;font-size:13px}
 #tbar{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
 #tbar span{color:#c9b48f}#tel{font:700 24px "Courier New",monospace;color:#ffd77a;min-width:80px}
-#trs.armed{background:var(--red);color:#fff}
+#vIntro.armed{background:var(--red);color:#fff}
 #vbar{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}#vbar span{color:#c9b48f}#vbar button{min-height:36px;padding:0 12px;font-size:13px}
 /* laptop: all 10 department cards on one screen, 5 per row */
 @media (min-width:1100px){main{max-width:none;padding:12px 16px}.grid{grid-template-columns:repeat(5,1fr);gap:8px}
@@ -61,8 +61,8 @@ body.staff .own{display:none!important} /* owner-only controls; the server refus
 <section id="login"><input id="pass" type="password" placeholder="본부 암호 (스태프 또는 관리자)" autocomplete="current-password"><button class="p" id="go" style="width:100%;margin-top:10px">열기</button></section>
 <section id="app" hidden>
 <div class="tabs"><button id="tOps" class="on">진행 상황</button><button id="tKey">정답표</button></div>
-<div id="tbar"><span>진행 시간</span><b id="tel">시작 전</b><button id="trs" class="own" type="button" hidden>⏱ 00:00부터 다시 세기</button></div>
-<div id="vbar"><span>조회판 영상</span><button data-v="intro">▶ 인트로</button><button data-v="outro">▶ 아웃트로</button><button data-v="pause">⏸ 멈춤</button><button data-v="play">▶ 재생</button><button data-v="again">⏮ 처음부터</button><button data-v="stop">⏹ 끄기</button></div>
+<div id="tbar"><span>게임 시계</span><b id="tel">시작 전</b></div>
+<div id="vbar"><span>조회판 영상</span><button data-v="intro" id="vIntro">▶ 인트로 영상 틀기</button><button data-v="outro">▶ 아웃트로</button><button data-v="pause">⏸ 멈춤</button><button data-v="play">▶ 재생</button><button data-v="again">⏮ 처음부터</button><button data-v="stop">⏹ 끄기</button></div>
 <div id="hqbar" class="hq-bar"></div>
 <div id="key" hidden></div>
 <div id="ops">
@@ -135,14 +135,16 @@ async function showKey(){$('key').textContent='불러오는 중…';try{const r=
   catch(e){$('key').textContent='불러오지 못했습니다. 연결을 확인하고 다시 눌러 주세요.'}}
 const tab=k=>{$('key').hidden=!k;$('ops').hidden=k;$('tKey').classList.toggle('on',k);$('tOps').classList.toggle('on',!k);if(k)showKey()};
 $('tKey').onclick=()=>tab(true);$('tOps').onclick=()=>tab(false);
-// 진행 시간: started by the board's 업무 시작 button; HQ can restart it (two taps)
-function tick(){const go=!!startAt;$('trs').hidden=!go;if(!go){$('tel').textContent='시작 전';return}
+// 게임 시계: starts when the board's intro ends; only 전체 초기화 clears it
+function tick(){if(!startAt){$('tel').textContent='시작 전';return}
   const e=Math.max(0,Date.now()+skew-startAt);$('tel').textContent=String(Math.floor(e/60000)).padStart(2,'0')+':'+String(Math.floor(e%60000/1000)).padStart(2,'0')}
 setInterval(tick,1000);
-$('trs').onclick=()=>{const b=$('trs');if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='한 번 더 누르면 00:00부터';clearTimeout(tArm);
-    tArm=setTimeout(()=>{b.classList.remove('armed');b.textContent='⏱ 00:00부터 다시 세기'},4000);return}
-  clearTimeout(tArm);b.classList.remove('armed');b.textContent='⏱ 00:00부터 다시 세기';act({type:'timer'})};
-$('vbar').onclick=e=>{const v=e.target.dataset.v;if(v)act({type:'video',cmd:v})}; // board runs it within ~3 s
+// board runs it within ~3 s. 인트로 needs a second tap: before the game it also starts the game clock (after the video)
+$('vbar').onclick=e=>{const v=e.target.dataset.v;if(!v)return;const b=$('vIntro');
+  if(v==='intro'&&!b.classList.contains('armed')){b.classList.add('armed');b.textContent=startAt?'한 번 더 누르면 다시 재생':'한 번 더 누르면 영상 → 게임 시작';clearTimeout(tArm);
+    tArm=setTimeout(()=>{b.classList.remove('armed');b.textContent='▶ 인트로 영상 틀기'},4000);return}
+  if(v==='intro'){clearTimeout(tArm);b.classList.remove('armed');b.textContent='▶ 인트로 영상 틀기'}
+  act({type:'video',cmd:v})};
 refresh();setInterval(refresh,3000);
 }
 </script></body></html>

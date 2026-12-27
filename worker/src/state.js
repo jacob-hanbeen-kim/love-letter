@@ -132,7 +132,6 @@ export function action(S, b, now, opts = {}) {
       S.summon = {id: ++S.sid, msg: m, at: now}; break;
     }
     case 'summon_end': S.summon = null; break;
-    case 'timer': S.startAt = now; break; // HQ: 진행 시간 restarts from 00:00
     case 'reset': { const epoch = (S.epoch || 0) + 1, sid = S.sid; Object.assign(S, fresh(), {epoch, sid}); break; } // epoch tells the board to clear its timer
     default: return {error: 'type'};
   }

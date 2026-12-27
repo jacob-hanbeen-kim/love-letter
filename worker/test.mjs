@@ -65,7 +65,7 @@ action(S, {type: 'reset'}, 1); action(S, {type: 'reset'}, 2);
 assert.equal(board(S).epoch, 2);
 const old3 = fresh(); delete old3.epoch; upgrade(old3); assert.equal(old3.epoch, 0);
 
-S = fresh(); // game timer: the board's start button sets it once; only HQ can restart it; full reset clears it
+S = fresh(); // game clock: set once when the board's intro ends; only a full reset clears it
 assert.equal(board(S).startAt, null);
 assert.deepEqual(start(S, {t: 1000}, 5000), {startAt: 1000}, 'board may send the moment it was pressed');
 assert.deepEqual(start(S, {t: 4000}, 6000), {startAt: 1000}, 'public start cannot move a running timer');
@@ -74,7 +74,8 @@ let S2 = fresh(); assert.equal(start(S2, {t: 9e15}, 5000).startAt, 5000, 'future
 S2 = fresh(); assert.equal(start(S2, {t: 1e7 - 16 * 60e3}, 1e7).startAt, 1e7, 'more than 15 min old -> now');
 S2 = fresh(); assert.equal(start(S2, {t: 1e7 - 10 * 60e3}, 1e7).startAt, 1e7 - 10 * 60e3, '10 min offline is kept');
 S2 = fresh(); assert.equal(start(S2, null, 5000).startAt, 5000);
-assert.deepEqual(action(S, {type: 'timer'}, 7000), {ok: true}); assert.equal(S.startAt, 7000, 'HQ restarts from now');
+assert.deepEqual(action(S, {type: 'timer'}, 7000), {error: 'type'}); assert.equal(S.startAt, 1000, 'no restart action: only a full reset touches the clock');
+action(S, {type: 'video', cmd: 'intro'}, 7500); assert.equal(S.startAt, 1000, 'replaying the intro keeps the clock');
 action(S, {type: 'reset'}, 8000); assert.equal(S.startAt, null, 'full reset clears it');
 const old4 = fresh(); delete old4.startAt; upgrade(old4); assert.equal(old4.startAt, null);
 
@@ -193,7 +194,7 @@ if (B) {
   assert.equal((await (await f('/admin/state', {headers: A})).json()).role, 'owner');
   assert.equal((await post('/admin/action', ST, {type: 'stage', d: 1, v: 1})).status, 200, 'staff: stage');
   assert.equal((await post('/admin/action', ST, {type: 'unlock', d: 1})).status, 200, 'staff: unlock');
-  for (const type of ['reset', 'resetdep', 'delnote', 'timer']) assert.equal((await post('/admin/action', ST, {type, d: 1, id: 1})).status, 403, 'staff: ' + type);
+  for (const type of ['reset', 'resetdep', 'delnote']) assert.equal((await post('/admin/action', ST, {type, d: 1, id: 1})).status, 403, 'staff: ' + type);
   assert.equal((await f('/admin/key', {headers: ST})).status, 200, 'staff can read the answer key');
   assert.equal((await f('/desk/state')).status, 401, 'desk needs login');
   r = await f('/desk/state', {headers: ST}); assert.equal(r.status, 200); const ds = await r.json();
