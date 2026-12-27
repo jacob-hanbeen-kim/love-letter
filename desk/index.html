@@ -17,7 +17,6 @@ a{color:inherit}
 #apps{display:flex;gap:6px;align-items:center}
 #apps a{flex:1;text-align:center;text-decoration:none;font-weight:800;padding:9px 4px;border-radius:9px;background:#5a4636;min-height:44px;display:flex;align-items:center;justify-content:center}
 #apps a.on{background:var(--paper);color:var(--ink)}
-#me{flex:0 0 auto;background:var(--gold);color:var(--ink);border:0;padding:0 10px;font-size:14px}
 #sum{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;margin-top:6px;font-weight:700;font-size:15px}
 #sum b{color:#ffd88a}
 #dot{width:14px;height:14px;border-radius:50%;background:#4caf50;display:inline-block;vertical-align:-2px}
@@ -73,7 +72,6 @@ li.undone span{text-decoration:line-through;color:var(--soft)}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:10px;z-index:9;max-width:92vw;font-weight:700}
 .box{background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:14px;max-width:420px;margin:30px auto}
 .box h2{margin:0 0 10px}
-.names{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .tools>*{flex:1 1 160px}
 .warn{background:#f7d9d3;border-color:var(--red);color:var(--red)}
@@ -82,13 +80,12 @@ li.undone span{text-decoration:line-through;color:var(--soft)}
 @media (min-width:900px){body{font-size:17px}}
 </style></head><body>
 <div id="top">
-  <div id="apps"><a id="aDesk" class="on" href="./">본부 데스크</a><a id="aAdmin" href="../admin/">게임 진행</a><a id="aLog" href="#log">로그</a><button id="me" type="button" hidden></button></div>
+  <div id="apps"><a id="aDesk" class="on" href="./">본부 데스크</a><a id="aAdmin" href="../admin/">게임 진행</a><a id="aLog" href="#log">로그</a></div>
   <div id="sum" hidden><span>우표 남은 <b id="sStamp">-</b> / <span id="sStampAll"></span></span><span id="sDone"></span><span><i id="dot" aria-hidden="true"></i> <span id="sConn">연결됨</span></span><span id="q"></span></div>
 </div>
 <div id="off" hidden role="alert">연결 끊김: 다시 연결 중 · 누른 것은 저장해 두었다가 보냅니다</div>
 <main>
 <section id="login" class="box" hidden><h2>본부 데스크</h2><input id="pass" type="password" placeholder="본부 암호 (스태프 또는 관리자)" autocomplete="current-password"><button id="go" style="width:100%;margin-top:10px;background:var(--navy);color:#fff;border-color:var(--navy)">열기</button><p id="lerr" style="color:var(--red);min-height:1.4em"></p></section>
-<section id="pick" class="box" hidden><h2>이름을 골라 주세요</h2><div class="names" id="names"></div></section>
 <section id="board" hidden><div id="hqbar" class="hq-bar"></div><details id="hqd"><summary>🎯 우편 투입 코너 · 부서별 10분에 한 번</summary><div id="hqrows" class="hqgrid"></div></details><div class="secs" id="secs"></div><div class="tw"><table id="tbl"></table></div>
   <p class="tip" style="margin-top:8px">그룹 이름을 누르면 그 그룹의 규칙 버튼·우표·메모·로그가 열립니다. 칸을 길게 누르면 누가 언제 했는지 자세히 보입니다.</p></section>
 <section id="log" hidden><h2 style="margin:4px 0 8px">로그 <small style="font-size:14px;color:var(--soft)">최근 것이 위</small></h2><ul id="logl"></ul>
@@ -109,7 +106,7 @@ const $=i=>document.getElementById(i),esc=s=>String(s==null?'':s).replace(/[&<>"
 const ls={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 if(API!=='https://love-letter-api.createmoa.workers.dev'){const q='?api='+encodeURIComponent(API);$('aAdmin').href+=q;$('aDesk').href+=q;$('aPrint').href+=q}
 // one login for desk and admin (same site): the password stays in this browser only; the server decides the role
-let pass=(()=>{for(const st of [sessionStorage,localStorage]){try{const p=JSON.parse(st.getItem('llPass')||'""');if(p)return p}catch(e){}}return ''})(),role='',name=ls.get('deskName',''),srv=null,Q=ls.get('deskQ',[]),seq=0,accepted=0,sending=false,online=true,sec=ls.get('deskSec','p1'),openG=0;
+let pass=(()=>{for(const st of [sessionStorage,localStorage]){try{const p=JSON.parse(st.getItem('llPass')||'""');if(p)return p}catch(e){}}return ''})(),role='',srv=null,Q=ls.get('deskQ',[]),seq=0,accepted=0,sending=false,online=true,sec=ls.get('deskSec','p1'),openG=0;
 const keep=(p,r)=>{try{sessionStorage.setItem('llPass',JSON.stringify(p));if(p&&r==='staff')localStorage.setItem('llPass',JSON.stringify(p));else localStorage.removeItem('llPass')}catch(e){}}; // owner password: this tab only
 const ITEMS={};C.SECTIONS.forEach(s=>s.items.forEach(it=>{ITEMS[it.id]={...it,sec:s}}));
 const RULES={};C.SECTIONS.forEach(s=>s.rules.forEach(r=>{RULES[r.id]={...r,sec:s}}));
@@ -127,7 +124,7 @@ function view(){const V={c:{...srv.c},n:{...srv.n},memo:{...srv.memo}};
     else if(o.kind==='memo')V.memo[o.g]=o.text?{text:o.text,by:o.by,t:o.t,pend:1}:undefined}
   return V}
 const isOn=(V,g,id)=>{const it=ITEMS[id],m=V.c[g+':'+id];if(m)return{m};if(it&&it.auto&&stageOf(g)>=it.auto)return{auto:1};return null};
-function op(o){if(!srv)return;Object.assign(o,{id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),by:name,t:Date.now()});Q.push(o);ls.set('deskQ',Q);render();flush()}
+function op(o){if(!srv)return;Object.assign(o,{id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),by:role==='owner'?'관리자':'스태프',t:Date.now()});Q.push(o);ls.set('deskQ',Q);render();flush()}
 function accept(j,s){if(s<accepted)return;accepted=s;srv=j;role=j.role;ls.set('deskSrv',j);render()} // ignore a slower, older reply
 async function flush(){if(sending||!Q.length)return;sending=true;const batch=Q.slice(),s=++seq;
   try{const r=await call('/desk/op',{ops:batch});if(r.status===401){sending=false;return logout('암호가 바뀌었습니다. 다시 로그인해 주세요')}
@@ -143,14 +140,10 @@ function conn(ok){online=ok;$('off').hidden=ok||!srv;$('dot').classList.toggle('
 function logout(m){pass='';srv=null;keep('');ls.set('deskSrv',null);show();$('lerr').textContent=m||''}
 
 // ---- screens ----
-function show(){const logged=!!srv;$('login').hidden=logged;$('sum').hidden=!logged;$('me').hidden=!logged;
-  $('pick').hidden=!logged||!!name;const isLog=location.hash==='#log';
-  $('board').hidden=!logged||!name||isLog;$('log').hidden=!logged||!name||!isLog;$('aDesk').classList.toggle('on',!isLog);$('aLog').classList.toggle('on',isLog);
-  $('ownerTools').hidden=role!=='owner';$('me').textContent=(name||'이름')+' ▾';if(logged&&name)render()}
-function start(){show();if(!name)names()}
-function names(){$('names').innerHTML=C.STAFF.map(n=>'<button data-n="'+esc(n)+'">'+esc(n)+'</button>').join('');$('pick').hidden=false;$('board').hidden=true;$('log').hidden=true}
-$('names').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;name=b.dataset.n;ls.set('deskName',name);show()};
-$('me').onclick=()=>{name='';names();$('me').textContent='이름 ▾'};
+function show(){const logged=!!srv;$('login').hidden=logged;$('sum').hidden=!logged;const isLog=location.hash==='#log';
+  $('board').hidden=!logged||isLog;$('log').hidden=!logged||!isLog;$('aDesk').classList.toggle('on',!isLog);$('aLog').classList.toggle('on',isLog);
+  $('ownerTools').hidden=role!=='owner';if(logged)render()}
+const start=show;
 addEventListener('hashchange',show);
 
 function cell(V,g,id){const it=ITEMS[id];
