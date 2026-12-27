@@ -71,7 +71,7 @@ window.HQ = function ({call, bar, names, say, after}) {
     document.querySelectorAll('[data-hq-cd]').forEach(el => { const d = +el.dataset.hqCd;
       el.innerHTML = cd(d); el.closest('.hq-row').querySelectorAll('[data-hq="try"]').forEach(b => { b.disabled = off(d); }); });
     const a = document.querySelector('[data-hq-age]');
-    if (a && st.summon) a.textContent = '(' + mmss(Math.max(0, now() - st.summon.at)) + ' 전)';
+    if (a && st.summon) a.textContent = '⏱ ' + mmss(Math.max(0, now() - st.summon.at));
   }
   setInterval(tick, 1000);
 

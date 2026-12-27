@@ -307,7 +307,7 @@ if(localStorage.getItem('trackSound'))audio();
 const wake=()=>{if(!soundOn())enable()};addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true);
 let rang=Number(localStorage.getItem('trackSummonRang'))||0;
 function summon(){const s=B&&B.summon,show=!!s&&now()-s.at<SUMMON_SHOW_MS;$('sm').hidden=!show;if(!show)return;
-  $('smMsg').textContent=s.msg;$('smAge').textContent='소집 '+mmss(Math.max(0,now()-s.at))+' 전';sndUI();
+  $('smMsg').textContent=s.msg;$('smAge').textContent='⏱ '+mmss(Math.max(0,now()-s.at));sndUI();
   if(s.id!==rang){rang=s.id;localStorage.setItem('trackSummonRang',rang);chime()}}
 function corner(){const c=B&&B.corner;$('corner').hidden=!c||!c.show;if(!c||!c.show)return;
   if(!c.open){$('corner').innerHTML='<h3>우편 투입 코너</h3><div class="shut">투입 코너 · 체크포인트 동안 닫힘</div>';return}
