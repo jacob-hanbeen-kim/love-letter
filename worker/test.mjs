@@ -194,7 +194,7 @@ if (B) {
   assert.equal((await post('/admin/action', ST, {type: 'stage', d: 1, v: 1})).status, 200, 'staff: stage');
   assert.equal((await post('/admin/action', ST, {type: 'unlock', d: 1})).status, 200, 'staff: unlock');
   for (const type of ['reset', 'resetdep', 'delnote', 'timer']) assert.equal((await post('/admin/action', ST, {type, d: 1, id: 1})).status, 403, 'staff: ' + type);
-  assert.equal((await f('/admin/key', {headers: ST})).status, 403, 'staff: no answer key');
+  assert.equal((await f('/admin/key', {headers: ST})).status, 200, 'staff can read the answer key');
   assert.equal((await f('/desk/state')).status, 401, 'desk needs login');
   r = await f('/desk/state', {headers: ST}); assert.equal(r.status, 200); const ds = await r.json();
   assert.ok(ds.groups.length === 10 && ds.groups.every(Number.isInteger), 'GROUPS only after login (from .dev.vars)');

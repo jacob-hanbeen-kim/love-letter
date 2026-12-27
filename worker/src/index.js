@@ -76,7 +76,7 @@ export default {
         const owner = role === 'owner', deny = () => json({error: 'owner only'}, 403);
         if (path === '/admin/state' && req.method === 'GET') return json({...(await store.read()), cornerMs, now, role});
         // answer key sections live in KEY_1, KEY_2, ... secrets (never in the repo); bad JSON is skipped
-        if (path === '/admin/key' && req.method === 'GET') return !owner ? deny() : json(keySections(env));
+        if (path === '/admin/key' && req.method === 'GET') return json(keySections(env)); // staff and owner
         if (path === '/admin/action' && req.method === 'POST') { let answers = null; try { answers = JSON.parse(env.ANSWERS || 'null'); } catch {}
           const b = await req.json(); if (!owner && OWNER_ACTIONS.includes(b && b.type)) return deny();
           const r = await store.run('action', b, now, {answers, cornerMs});
