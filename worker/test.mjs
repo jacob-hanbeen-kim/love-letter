@@ -205,9 +205,9 @@ if (B) {
   assert.equal((await post('/desk/reset', A, {pass: 'testpass'})).status, 200);
   assert.deepEqual((await (await f('/desk/state', {headers: ST})).json()).log, [], 'desk reset clears the log');
   // corner + summon: staff may run them; the wait is 409 with time left; a success adds +1 to that group's desk stamp ledger
-  r = await post('/admin/action', ST, {type: 'corner_try', d: 5, success: true}); assert.equal(r.status, 200); const ct = await r.json(); assert.ok(ct.now);
+  r = await post('/admin/action', ST, {type: 'corner_try', d: 5, success: true}); assert.equal(r.status, 200); const ct = await r.json(); assert.ok(ct.now); assert.equal(ct.serverNow, ct.now);
   r = await post('/admin/action', ST, {type: 'corner_try', d: 5, success: true}); assert.equal(r.status, 409);
-  const w = await r.json(); assert.equal(w.error, 'wait'); assert.ok(w.left > 0 && w.left <= 10e3, 'CORNER_SEC=10 in .dev.vars');
+  const w = await r.json(); assert.equal(w.error, 'wait'); assert.ok(w.serverNow); assert.ok(w.left > 0 && w.left <= 10e3, 'CORNER_SEC=10 in .dev.vars');
   let dsk = await (await f('/desk/state', {headers: ST})).json(); const g5 = dsk.groups.indexOf(5) + 1;
   assert.equal(dsk.n[g5 + ':stamp'], 1, 'stamp recorded for the group of department 5'); assert.equal(dsk.log[0].by, '투입 코너');
   assert.equal(dsk.corner.deps[5].tries.length, 1); assert.equal(dsk.cornerMs, 10e3);

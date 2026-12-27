@@ -83,7 +83,7 @@ export default {
           const g = r.stamp ? parseGroups(env.GROUPS).indexOf(b.d) + 1 : 0; // 투입 코너 success/undo -> desk 우표 장부 of that group
           if (g) await store.deskOps([{id: 'corner-' + now + '-' + b.d, kind: 'add', g, item: 'stamp', d: r.stamp, by: '투입 코너',
             label: r.stamp > 0 ? '투입 코너 성공 · 우표 줌' : '투입 코너 취소 · 우표 되돌림'}], now);
-          return json({...r, now}, r.error === 'wait' || r.error === 'closed' ? 409 : r.error ? 400 : 200); }
+          return json({...r, now, serverNow: now}, r.error === 'wait' || r.error === 'closed' ? 409 : r.error ? 400 : 200); }
         // 본부 데스크. The group -> department table (GROUPS secret) is only sent here, after login.
         const groups = () => parseGroups(env.GROUPS);
         if (path === '/desk/state' && req.method === 'GET') return json({...(await store.deskState()), groups: groups(), cornerMs, role, now});
