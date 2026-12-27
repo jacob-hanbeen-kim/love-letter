@@ -133,6 +133,7 @@ assert.deepEqual(action(S, {type: 'corner_undo', d: 2}, 1), {error: 'none'});
 assert.deepEqual(action(S, {type: 'corner_try', d: 2, success: true}, 5000), {ok: true, stamp: 1}, 'after undo: may try again at once');
 action(S, {type: 'corner_open', on: false}, 1);
 assert.deepEqual(action(S, {type: 'corner_try', d: 9, success: true}, 9e9), {error: 'closed'});
+assert.equal(board(fresh()).corner.show, true, 'board shows each department\'s corner timer unless HQ turns it off');
 action(S, {type: 'corner_open', on: true}, 1); action(S, {type: 'corner_show', on: true}, 1);
 assert.deepEqual([board(S).corner.open, board(S).corner.show], [true, true]);
 assert.deepEqual(action(S, {type: 'corner_try', d: 0, success: true}, 100, {cornerMs: 10e3}), {ok: true, stamp: 1});

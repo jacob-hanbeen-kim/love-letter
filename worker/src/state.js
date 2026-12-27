@@ -15,7 +15,7 @@ export const fresh = () => ({
 
 // 우편 투입 코너: each department may try once per CORNER_MS (server clock); tries are kept so the last one can be undone
 export const CORNER_MS = 10 * 60e3;
-const freshCorner = () => ({open: true, show: false, deps: TOK.map(() => ({tries: []}))});
+const freshCorner = () => ({open: true, show: true, deps: TOK.map(() => ({tries: []}))});
 const lastTry = S => S.corner.deps.map(c => c.tries.length ? c.tries[c.tries.length - 1].t : null);
 
 // notices are kept as a history ({id, t, msg}, oldest first); state saved before that only had `msg`
@@ -125,7 +125,7 @@ export function action(S, b, now, opts = {}) {
       return {ok: true, stamp: x.ok ? -1 : 0};
     }
     case 'corner_open': S.corner.open = !!b.on; break;
-    case 'corner_show': S.corner.show = !!b.on; break; // the board's small corner table
+    case 'corner_show': S.corner.show = !!b.on; break; // each department card on the board shows its corner timer
     case 'summon': {
       const m = String(b.msg || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120);
       if (!m) return {error: 'empty'};

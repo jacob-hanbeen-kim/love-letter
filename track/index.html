@@ -93,12 +93,10 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 #vp video{width:100%;height:100%;object-fit:contain;display:block}
 #vctl{position:absolute;right:16px;bottom:14px;display:flex;gap:8px}
 #vctl button{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer}
-/* 우편 투입 코너 table (HQ turns it on) and 📣 전체 소집 overlay */
-#corner{margin-top:1.4vh;background:var(--paper);color:var(--ink);border-radius:12px;padding:1vh .8vw;font-size:1.7vh}
-#corner h3{margin:0 0 .6vh;font-size:2vh;color:var(--red)}
-#corner table{width:100%;border-collapse:collapse}#corner td{padding:.15vh .3vw;border-top:1px solid #e0d2b5}
-#corner td:last-child{text-align:right;font:700 1.7vh "Courier New",monospace}#corner .ok{color:#2e7d32;font-family:inherit}
-#corner .shut{font-weight:800;color:var(--red);font-size:2vh}
+/* 우편 투입 코너: each card shows when that department may try again (HQ can hide it) */
+.cn{display:inline-block;margin-top:.8vh;border-radius:99px;padding:.3vh .7vw;font:800 1.9vh "Noto Sans KR","Apple SD Gothic Neo",sans-serif;white-space:nowrap}
+.cn.ok{background:#2e7d32;color:#fff}.cn.wait{background:#3a281c;color:var(--glow)}.cn.wait b{font-family:"Courier New",monospace}.cn.shut{background:#e0d2b5;color:#7b6a5a;font-size:1.6vh}
+/* 📣 전체 소집 overlay */
 #sm{position:fixed;inset:0;z-index:30;background:rgba(20,8,6,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 #sm .band{width:100%;background:var(--red);color:#fff;font:900 6vh "Noto Sans KR","Apple SD Gothic Neo",sans-serif;padding:2.4vh 0;letter-spacing:.15em;animation:pulse 1.2s infinite alternate}
 #sm p{font:900 7.5vh/1.3 "Noto Sans KR","Apple SD Gothic Neo",sans-serif;color:var(--paper);margin:5vh 6vw 3vh;word-break:keep-all}
@@ -113,7 +111,7 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 <body>
 <div id="band" aria-label="사랑우체국에 오신 것을 환영합니다"><figure><i class="gl l1"></i><figcaption>사랑우체국에</figcaption></figure><figure><i class="gl l2"></i><figcaption>오신 것을</figcaption></figure><figure><i class="gl l3"></i><figcaption>환영합니다</figcaption></figure></div>
 <div class="layout">
-<aside class="notes"><h2>본부 공지</h2><ul id="notes"></ul><div id="corner" hidden></div></aside>
+<aside class="notes"><h2>본부 공지</h2><ul id="notes"></ul></aside>
 <div class="wrap">
 <header><h1><small>LOVE POST OFFICE · TRACKING</small>사랑우체국 배송 조회판</h1><div class="clk"><span>현재 시간</span><div id="clock">--:--</div><span>게임 시계</span><div id="elapsed">00:00</div></div></header>
 <section class="village"><svg id="scene" viewBox="0 0 1000 150" preserveAspectRatio="xMidYMid meet" style="width:100%;height:16vh;display:block">
@@ -157,7 +155,7 @@ const took=ms=>Math.floor(ms/60000)+'분 '+String(Math.floor(ms%60000/1000)).pad
 const stamp=d=>d?hm(d)+(t0()&&d>=t0()?' · '+took(d-t0()):''):'';
 let prev=null;
 function draw(){
-  $('board').innerHTML=D.map(([k,n],i)=>{const s=S.st[i];return `<div class="card${prev&&prev[i]!==s?' flash':''}"><div><div class="dn">${n}</div><div class="tn">운송장 ${TN[i]}</div></div><div><div class="steps">${[1,2,3,4].map(j=>`<div class="st${j-1<=s?' on':''}${j===4&&s===3?' last':''}"></div>`).join('')}</div><div class="stat${s===3?' fin':''}">${STAT[s]}</div><div class="time">${stamp(S.t[i][s])}</div></div></div>`}).join('');
+  $('board').innerHTML=D.map(([k,n],i)=>{const s=S.st[i];return `<div class="card${prev&&prev[i]!==s?' flash':''}"><div><div class="dn">${n}</div><div class="tn">운송장 ${TN[i]}</div><div data-cn="${i}">${window.cornerHtml?window.cornerHtml(i):''}</div></div><div><div class="steps">${[1,2,3,4].map(j=>`<div class="st${j-1<=s?' on':''}${j===4&&s===3?' last':''}"></div>`).join('')}</div><div class="stat${s===3?' fin':''}">${STAT[s]}</div><div class="time">${stamp(S.t[i][s])}</div></div></div>`}).join('');
   // the post van drives toward the village as the whole office progresses (no house numbers, so nothing points at an answer)
   const tot=S.st.reduce((a,b)=>a+b,0),nDone=S.st.filter(x=>x>=3).length;
   $('van').setAttribute('transform','translate('+(150+tot/30*560).toFixed(1)+',0)');
@@ -282,11 +280,10 @@ stat();
 }
 </script>
 <script>
-// 우편 투입 코너 table + 📣 전체 소집. Both come with each /board poll (every 3 s); times use the server clock.
+// 우편 투입 코너 timer on each card + 📣 전체 소집. Both come with each /board poll (every 3 s); times use the server clock.
 {
 const $=i=>document.getElementById(i);
 const SUMMON_SHOW_MS=90e3; // overlay goes away after this long, or when HQ presses 소집 끝내기
-const N=['분류과','소포과','등기과','전보과','국제우편과','우표과','사서함과','집배과','반송과','특급우편과']; // names only: no 번지 or 수신인 on the board
 let B=null,skew=0;
 const now=()=>Date.now()+skew;
 const mmss=ms=>{const s=Math.ceil(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
@@ -309,10 +306,10 @@ let rang=Number(localStorage.getItem('trackSummonRang'))||0;
 function summon(){const s=B&&B.summon,show=!!s&&now()-s.at<SUMMON_SHOW_MS;$('sm').hidden=!show;if(!show)return;
   $('smMsg').textContent=s.msg;$('smAge').textContent='⏱ '+mmss(Math.max(0,now()-s.at));sndUI();
   if(s.id!==rang){rang=s.id;localStorage.setItem('trackSummonRang',rang);chime()}}
-function corner(){const c=B&&B.corner;$('corner').hidden=!c||!c.show;if(!c||!c.show)return;
-  if(!c.open){$('corner').innerHTML='<h3>우편 투입 코너</h3><div class="shut">투입 코너 · 체크포인트 동안 닫힘</div>';return}
-  $('corner').innerHTML='<h3>우편 투입 코너 · 10분에 한 번</h3><table>'+N.map((n,i)=>{const l=c.last[i]?Math.max(0,c.last[i]+B.cornerMs-now()):0;
-    return '<tr><td>'+n+'</td><td>'+(l?mmss(l)+' 뒤':'<span class="ok">● 가능</span>')+'</td></tr>'}).join('')+'</table>'}
+// html for card i; draw() in the first script also calls it, so a redraw never blanks the timer
+window.cornerHtml=i=>{const c=B&&B.corner;if(!c||!c.show)return'';if(!c.open)return'<span class="cn shut">📮 투입 코너 닫힘</span>';
+  const l=c.last[i]?Math.max(0,c.last[i]+B.cornerMs-now()):0;return l?'<span class="cn wait">📮 다음 투입 <b>'+mmss(l)+'</b></span>':'<span class="cn ok">📮 투입 가능</span>'};
+const corner=()=>document.querySelectorAll('[data-cn]').forEach(el=>{el.innerHTML=window.cornerHtml(+el.dataset.cn)});
 addEventListener('ll-board',e=>{B=e.detail;if(B.now)skew=B.now-Date.now();summon();corner()});
 setInterval(()=>{summon();corner()},1000);
 sndUI();
