@@ -17,7 +17,6 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 input{width:100%;min-height:46px;border-radius:10px;border:2px solid var(--line);background:#120c08;color:var(--card);padding:0 12px}
 input:focus{border-color:var(--brass)}
 [hidden]{display:none!important}
-body.staff .own{display:none!important} /* owner-only controls; the server refuses them for staff too */
 /* header: always on top */
 .top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);margin:0 -16px 14px;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .top h1{margin:0;font-size:19px;color:var(--brass);white-space:nowrap}
@@ -93,7 +92,7 @@ details.more summary::before{content:'▸ '}details.more[open] summary::before{c
 <button id="out" class="ghost" type="button" hidden>로그아웃</button>
 </header>
 <div id="bar" hidden>서버 연결 끊김 · 다시 시도 중</div>
-<section id="login"><input id="pass" type="password" placeholder="본부 암호 (스태프 또는 관리자)" autocomplete="current-password"><button class="p" id="go">열기</button></section>
+<section id="login"><input id="pass" type="password" placeholder="본부 암호" autocomplete="current-password"><button class="p" id="go">열기</button></section>
 <section id="app" hidden>
 <div class="tabs"><button id="tOps" class="on">진행 상황</button><button id="tKey">정답표</button></div>
 <div id="key" hidden></div>
@@ -106,7 +105,7 @@ details.more summary::before{content:'▸ '}details.more[open] summary::before{c
 <div class="sub">엔딩 화면 (배달 완료 알림)</div><div class="pair"><button id="finOn">켜기</button><button id="finOff">닫기</button></div></section>
 </div>
 <div class="grid" id="cards"></div>
-<div class="danger own"><p>전체 초기화: 모든 부서 진행, 공지, 게임 시계가 지워집니다.</p><button class="warn" id="reset">전체 초기화</button>
+<div class="danger"><p>전체 초기화: 모든 부서 진행, 공지, 게임 시계가 지워집니다.</p><button class="warn" id="reset">전체 초기화</button>
 <div id="confirm" hidden><b>정말 모든 기록을 지울까요? 모든 휴대폰의 진행도 처음으로 돌아갑니다. 되돌릴 수 없습니다.</b><button class="warn" id="yes">네, 초기화</button><button id="no">취소</button></div></div>
 </div>
 </section>
@@ -121,7 +120,7 @@ const STAT=['접수','분류 완료','수신인 확인','배달 완료'],GOAL=25
 const $=i=>document.getElementById(i);
 let startAt=0,skew=0,tArm=0;
 let pass=(()=>{for(const st of [sessionStorage,localStorage]){try{const p=JSON.parse(st.getItem('llPass')||'""');if(p)return p}catch(e){}}return ''})(),armed='',armT=0,lastS=null;
-const keep=(p,r)=>{try{sessionStorage.setItem('llPass',JSON.stringify(p));if(p&&r==='staff')localStorage.setItem('llPass',JSON.stringify(p));else localStorage.removeItem('llPass')}catch(e){}}; // owner password: this tab only
+const keep=p=>{try{sessionStorage.setItem('llPass',JSON.stringify(p));if(p)localStorage.setItem('llPass',JSON.stringify(p));else localStorage.removeItem('llPass')}catch(e){}}; // remembered on this device until 로그아웃
 if(API!=='https://love-letter-api.createmoa.workers.dev'){const q='?api='+encodeURIComponent(API);$('aDesk').href='../desk/'+q;$('aLog').href='../desk/'+q+'#log'}
 const call=(path,body)=>fetch(API+path,{method:body?'POST':'GET',
   headers:Object.assign({Authorization:'Bearer '+encodeURIComponent(pass)},body?{'Content-Type':'application/json'}:{}),
@@ -147,13 +146,13 @@ function draw(S){$('cards').innerHTML=S.deps.map((d,i)=>{const lk=d.fails>=MAXF,
   +btn('reveal',arm('reveal')?'한 번 더 누르면 전송':(d.hint?'정답 다시 보내기':'정답 보내기'),arm('reveal')?'armed':'')
   +'<button data-a="skip" data-i="'+i+'"'+(d.taps>=GOAL?' disabled':'')+'>두드리기 건너뛰기</button>'
   +(lk?'':btn('unlock','잠금 풀기','wide'))
-  +'<button data-a="resetdep" data-i="'+i+'" class="wide own'+(arm('resetdep')?' armed':'')+'">'+(arm('resetdep')?'한 번 더 누르면 초기화':'이 부서 초기화 (두드림·힌트·실패)')+'</button>'
+  +'<button data-a="resetdep" data-i="'+i+'" class="wide'+(arm('resetdep')?' armed':'')+'">'+(arm('resetdep')?'한 번 더 누르면 초기화':'이 부서 초기화 (두드림·힌트·실패)')+'</button>'
   +'</div></details></div>'}).join('');
   const ul=$('hist');ul.textContent='';const hm=t=>new Date(t).toTimeString().slice(0,5);
   for(const n of S.notes.slice().reverse()){const li=document.createElement('li'),t=document.createElement('time'),m=document.createElement('span'),b=document.createElement('button');
-    t.textContent=hm(n.t);m.textContent=n.msg;b.textContent='삭제';b.className='own';b.dataset.id=n.id;b.setAttribute('aria-label','공지 삭제: '+n.msg);li.append(t,m,b);ul.append(li)}}
+    t.textContent=hm(n.t);m.textContent=n.msg;b.textContent='삭제';b.dataset.id=n.id;b.setAttribute('aria-label','공지 삭제: '+n.msg);li.append(t,m,b);ul.append(li)}}
 async function refresh(){if(!pass)return;try{const r=await call('/admin/state');if(r.status===401)return logout('번호가 다릅니다');if(!r.ok)throw 0;
-  const S=await r.json();lastS=S;hq.update(S);startAt=S.startAt||0;skew=S.now-Date.now();tick();keep(pass,S.role);document.body.classList.toggle('staff',S.role!=='owner');$('who').textContent=S.role==='owner'?'· 관리자':'· 스태프';$('bar').hidden=true;$('login').hidden=true;$('app').hidden=false;$('out').hidden=false;draw(S)}
+  const S=await r.json();lastS=S;hq.update(S);startAt=S.startAt||0;skew=S.now-Date.now();tick();keep(pass);$('who').textContent='';$('bar').hidden=true;$('login').hidden=true;$('app').hidden=false;$('out').hidden=false;draw(S)}
   catch(e){if(!$('app').hidden)$('bar').hidden=false;else $('err').textContent='서버에 연결할 수 없습니다'}}
 async function act(body){$('err').textContent='';try{const r=await call('/admin/action',body);if(r.status===401)return logout('번호가 다릅니다');if(!r.ok)throw 0;await refresh();return true}
   catch(e){$('err').textContent='실패했습니다. 연결을 확인하고 다시 눌러 주세요.'}}

@@ -1,6 +1,6 @@
 import {DurableObject} from 'cloudflare:workers';
 import {fresh, report, action, board, upgrade, start, CORNER_MS, keySections} from './state.js';
-import {deskFresh, applyOp, parseGroups, OWNER_ACTIONS} from './desk.js';
+import {deskFresh, applyOp, parseGroups} from './desk.js';
 
 const lkey = id => 'L' + String(id).padStart(9, '0'); // desk log entries, one storage key each (sorted by id)
 
@@ -47,13 +47,12 @@ export class Store extends DurableObject {
 const dig = s => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
 const same = async (a, b) => !!a && !!b && crypto.subtle.timingSafeEqual(await dig(a), await dig(b));
 
-// two roles: ADMIN_PASS = owner (everything), STAFF_PASS = staff (desk + game controls). Both are Worker secrets.
+// two passwords, ADMIN_PASS and STAFF_PASS (Worker secrets), with the same access to everything
 async function roleOf(req, env) {
   const h = req.headers.get('Authorization') || '';
   let given = '';
   try { given = h.startsWith('Bearer ') ? decodeURIComponent(h.slice(7)) : ''; } catch { return null; }
-  if (await same(given, env.ADMIN_PASS)) return 'owner';
-  if (await same(given, env.STAFF_PASS)) return 'staff';
+  if (await same(given, env.ADMIN_PASS) || await same(given, env.STAFF_PASS)) return 'hq'; // both passwords: same access everywhere
   return null;
 }
 
@@ -73,12 +72,11 @@ export default {
       if (path.startsWith('/admin/') || path.startsWith('/desk/')) {
         const role = await roleOf(req, env);
         if (!role) { await new Promise(r => setTimeout(r, 1000)); return json({error: 'auth'}, 401); }
-        const owner = role === 'owner', deny = () => json({error: 'owner only'}, 403);
         if (path === '/admin/state' && req.method === 'GET') return json({...(await store.read()), cornerMs, now, role});
         // answer key sections live in KEY_1, KEY_2, ... secrets (never in the repo); bad JSON is skipped
-        if (path === '/admin/key' && req.method === 'GET') return json(keySections(env)); // staff and owner
+        if (path === '/admin/key' && req.method === 'GET') return json(keySections(env));
         if (path === '/admin/action' && req.method === 'POST') { let answers = null; try { answers = JSON.parse(env.ANSWERS || 'null'); } catch {}
-          const b = await req.json(); if (!owner && OWNER_ACTIONS.includes(b && b.type)) return deny();
+          const b = await req.json();
           const r = await store.run('action', b, now, {answers, cornerMs});
           const g = r.stamp ? parseGroups(env.GROUPS).indexOf(b.d) + 1 : 0; // 투입 코너 success/undo -> desk 우표 장부 of that group
           if (g) await store.deskOps([{id: 'corner-' + now + '-' + b.d, kind: 'add', g, item: 'stamp', d: r.stamp, by: '투입 코너',
@@ -90,9 +88,9 @@ export default {
         if (path === '/desk/op' && req.method === 'POST') { const b = await req.json(); if (!Array.isArray(b && b.ops)) return json({error: 'bad'}, 400);
           const res = await store.deskOps(b.ops, now); return json({res, ...(await store.deskState()), groups: groups(), cornerMs, role, now}); }
         if (path === '/desk/export' && req.method === 'GET') return json({...(await store.deskExport()), groups: groups(), at: now});
-        if (path === '/desk/reset' && req.method === 'POST') { // owner, and the owner password typed again
-          if (!owner) return deny(); const b = await req.json().catch(() => ({}));
-          if (!(await same(String(b.pass || ''), env.ADMIN_PASS))) { await new Promise(r => setTimeout(r, 1000)); return json({error: 'pass'}, 403); }
+        if (path === '/desk/reset' && req.method === 'POST') { // either password, typed again
+          const b = await req.json().catch(() => ({})), p = String(b.pass || '');
+          if (!(await same(p, env.ADMIN_PASS)) && !(await same(p, env.STAFF_PASS))) { await new Promise(r => setTimeout(r, 1000)); return json({error: 'pass'}, 403); }
           await store.deskReset(); return json({ok: true}); }
       }
     } catch { return json({error: 'bad request'}, 400); }

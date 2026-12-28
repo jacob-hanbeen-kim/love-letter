@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {deskFresh, applyOp, parseGroups, OWNER_ACTIONS} from './src/desk.js';
+import {deskFresh, applyOp, parseGroups} from './src/desk.js';
 
 let D = deskFresh();
 const op = (o, now = 1000, ref = null) => applyOp(D, {by: '본부 1', ...o}, now, ref);
@@ -46,5 +46,4 @@ assert.ok(D.ids.length <= 500);
 // GROUPS secret: 10 letters, group n -> department letter (made-up order here; the real one is only in the secret)
 assert.deepEqual(parseGroups('JIHGFEDCBA').slice(0, 3), [9, 8, 7]); assert.deepEqual(parseGroups(' abcdefghij ')[0], 0);
 assert.deepEqual(parseGroups(undefined), Array(10).fill(null)); assert.deepEqual(parseGroups('XYZ'), Array(10).fill(null));
-assert.ok(OWNER_ACTIONS.includes('reset') && !OWNER_ACTIONS.includes('stage') && !OWNER_ACTIONS.includes('unlock'));
 console.log('desk ok');
