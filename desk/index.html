@@ -3,89 +3,104 @@
 <meta name="robots" content="noindex">
 <title>사랑우체국 본부 데스크</title>
 <style>
-:root{--paper:#f3ead6;--ink:#3a2a1f;--red:#a9362a;--navy:#2d4566;--gold:#b08a46;--line:#cdbb98;--soft:#6d5a48;--card:#fffaf0}
+/* same look as admin (게임 진행): dark page, paper cards */
+:root{color-scheme:dark;--bg:#1a120d;--panel:#271b14;--pline:#3d2c20;--mute:#c9b48f;--brass:#d6a64f;--glow:#ffd77a;
+  --paper:#f6ecd8;--ink:#2b1d14;--red:#b8574a;--navy:#4f6c8e;--line:#e0d2b5;--soft:#7b6a5a;--card:#f6ecd8}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.4 "Noto Sans KR","Apple SD Gothic Neo",sans-serif;-webkit-text-size-adjust:100%}
-button,input{font:inherit;color:inherit}
-button{min-height:44px;min-width:44px;border:2px solid var(--ink);border-radius:10px;background:var(--card);font-weight:700;cursor:pointer;touch-action:manipulation}
-button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
-input{min-height:48px;border:2px solid var(--ink);border-radius:10px;background:#fff;padding:0 12px;width:100%}
+body{margin:0;background:var(--bg);color:var(--paper);font:15px/1.4 "Noto Sans KR","Apple SD Gothic Neo",sans-serif;-webkit-text-size-adjust:100%}
+button,input{font:inherit}
+button{min-height:42px;min-width:44px;border:0;border-radius:10px;padding:0 14px;background:#e9dcc2;color:var(--ink);font-weight:800;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input{min-height:46px;border:2px solid var(--pline);border-radius:10px;background:#120c08;color:var(--paper);padding:0 12px;width:100%}
+input:focus{border-color:var(--brass)}
 [hidden]{display:none!important}
 a{color:inherit}
-/* top: app tabs + summary, always visible */
-#top{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--paper);padding:6px 10px calc(6px) 10px}
-#apps{display:flex;gap:6px;align-items:center}
-#apps a{flex:1;text-align:center;text-decoration:none;font-weight:800;padding:9px 4px;border-radius:9px;background:#5a4636;min-height:44px;display:flex;align-items:center;justify-content:center}
-#apps a.on{background:var(--paper);color:var(--ink)}
-#sum{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;margin-top:6px;font-weight:700;font-size:15px}
-#sum b{color:#ffd88a}
-#dot{width:14px;height:14px;border-radius:50%;background:#4caf50;display:inline-block;vertical-align:-2px}
-#dot.off{background:#e04a3a}
-#q{font-size:13px;color:#ffd88a}
+/* header: same as admin */
+#top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--pline);padding:10px 16px;display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+#top h1{margin:0;font-size:19px;color:var(--brass);white-space:nowrap}
+#apps{display:flex;gap:4px;background:var(--panel);border-radius:10px;padding:3px}
+#apps a{text-decoration:none;font-weight:800;font-size:14px;padding:8px 12px;border-radius:8px;color:var(--mute)}
+#apps a.on{background:var(--brass);color:var(--ink)}
+#sum{margin-left:auto;display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;font-weight:700;font-size:14px;color:var(--mute)}
+#sum b{color:var(--glow);font:700 20px "Courier New",monospace}
+#dot{width:10px;height:10px;border-radius:50%;background:#2e7d32;display:inline-block}
+#dot.off{background:var(--red)}
+#q{font-size:13px;color:var(--glow)}
 #off{background:var(--red);color:#fff;font-weight:800;padding:8px 12px;text-align:center}
-main{padding:10px;max-width:1400px;margin:0 auto}
-.secs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
-.secs button{flex:0 0 auto;padding:0 14px;border-color:var(--c,var(--ink))}
-.secs button.on{background:var(--c,var(--ink));color:#fff}
-/* board table: sticky group column, scrolls sideways on phones */
-.tw{overflow-x:auto;border:2px solid var(--ink);border-radius:10px;background:var(--card)}
+main{padding:14px 16px 40px;max-width:1500px;margin:0 auto}
+h2{color:var(--brass)}
+.secs{display:flex;gap:4px;overflow-x:auto;padding:3px;margin-bottom:10px;background:var(--panel);border-radius:10px}
+.secs button{flex:0 0 auto;padding:0 14px;min-height:38px;background:transparent;color:var(--mute);box-shadow:inset 0 -3px 0 var(--c,transparent)}
+.secs button.on{background:var(--c,var(--brass));color:#fff;box-shadow:none}
+/* board table: a paper card like admin's department cards */
+.tw{overflow-x:auto;border-radius:14px;background:var(--card);color:var(--ink)}
 table{border-collapse:separate;border-spacing:0;width:100%}
 th,td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:4px;text-align:center;vertical-align:middle}
-thead th{background:var(--c,#e8dcc2);color:#fff;font-size:14px;padding:6px 4px;position:sticky;top:0;min-width:92px}
-th.g,td.g{position:sticky;left:0;z-index:1;background:#efe3c8;color:var(--ink);text-align:left;min-width:118px;max-width:150px}
+thead th{background:var(--c,#e6d7b8);color:#fff;font-size:14px;padding:6px 4px;position:sticky;top:0;min-width:92px}
+th.g,td.g{position:sticky;left:0;z-index:1;background:#efe3cb;color:var(--ink);text-align:left;min-width:118px;max-width:150px}
 thead th.g{z-index:2;background:var(--ink);color:var(--paper)}
 td.g button{width:100%;border:0;background:none;text-align:left;padding:4px 6px;font-size:15px;line-height:1.25}
 td.g small{display:block;font-weight:500;color:var(--soft);font-size:13px}
-.ck{width:100%;min-height:52px;border-width:2px;border-color:var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px}
-.ck .m{font-size:24px;line-height:1;color:var(--line)}
-.ck.on{background:#e6f0dc;border-color:#3f5f3a}.ck.on .m{color:#2e5a28}
+.ck{width:100%;min-height:52px;border:2px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px}
+.ck .m{font-size:24px;line-height:1;color:#cdbb98}
+.ck.on{background:#e3efdc;border-color:#2e7d32}.ck.on .m{color:#2e7d32}
 .ck.auto{background:#e3ebf5;border-color:var(--navy)}.ck.auto .m{color:var(--navy)}
 .ck.pend{border-style:dashed}
 .ck small{font-size:11px;font-weight:500;color:var(--soft);white-space:nowrap}
 .cnt{display:flex;align-items:center;justify-content:center;gap:4px}
 .cnt b{min-width:30px;font-size:20px}
-.cnt button{min-width:44px;padding:0}
+.cnt button{min-width:44px;padding:0;background:#e9dcc2}
 .cnt.pend b{text-decoration:underline dotted}
 .memo-cell{font-size:13px;color:var(--soft);text-align:left;max-width:180px;word-break:keep-all}
-/* group detail sheet */
-#sheet{position:fixed;inset:0;z-index:8;background:rgba(30,20,12,.55);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:12px}
-#sheet>div{background:var(--paper);border:2px solid var(--ink);border-radius:14px;max-width:760px;width:100%;padding:14px}
-#sheet h2{margin:0;font-size:22px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.sec{border-left:8px solid var(--c);background:var(--card);border-radius:8px;padding:8px 10px;margin-top:10px}
+/* group detail sheet: paper card over a dim page */
+#sheet{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:12px}
+#sheet>div{background:var(--card);color:var(--ink);border-radius:14px;max-width:760px;width:100%;padding:14px}
+#sheet h2{margin:0;font-size:22px;color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sec{border-left:6px solid var(--c);background:#fffaf0;border-radius:10px;padding:8px 10px;margin-top:10px}
 .sec h3{margin:0 0 6px;font-size:17px;color:var(--c)}
-.rule{width:100%;text-align:left;padding:8px 12px;margin:4px 0;background:var(--c);color:#fff;border-color:var(--c);font-size:16px}
-.rule.done{background:#fff;color:var(--c)}
-.tip{font-size:13px;color:var(--soft);margin:0 0 6px}
+.rule{width:100%;text-align:left;padding:8px 12px;margin:4px 0;background:var(--c);color:#fff;font-size:16px}
+.rule.done{background:#fff;color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.tip{font-size:13px;color:var(--mute);margin:0 0 6px}
+#sheet .tip{color:var(--soft)}
 .it{display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px dashed var(--line)}
 .it>span{flex:1}
 .it .ck{width:120px;flex:0 0 120px}
 .ledger{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ledger button{flex:1 1 120px;font-size:18px}
 .ledger b{font-size:26px;min-width:60px;text-align:center}
-/* log */
-#log ul,#glog{list-style:none;margin:0;padding:0}
-#log li,#glog li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 2px;flex-wrap:wrap}
+/* log: same as admin's notice list */
+#log ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#log li{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:10px;padding:8px 12px;flex-wrap:wrap}
+#glog{list-style:none;margin:0;padding:0}
+#glog li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 2px;flex-wrap:wrap}
 #log li span,#glog li span{flex:1 1 220px}
-#log time,#glog time{font:700 14px "Courier New",monospace;color:var(--navy)}
-li.undone span{text-decoration:line-through;color:var(--soft)}
+#log time{font:700 13px "Courier New",monospace;color:var(--brass)}
+#glog time{font:700 13px "Courier New",monospace;color:var(--navy)}
+li.undone span{text-decoration:line-through;opacity:.55}
 .who{font-weight:800}
-#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:10px;z-index:9;max-width:92vw;font-weight:700}
-.box{background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:14px;max-width:420px;margin:30px auto}
-.box h2{margin:0 0 10px}
+#log li button{min-height:32px;font-size:12px}
+#toast{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:40;max-width:92vw;background:var(--panel);color:var(--paper);border:2px solid var(--brass);border-radius:10px;padding:8px 14px;font-weight:700} /* also success messages, so not red */
+.box{background:var(--panel);border:1px solid var(--pline);border-radius:14px;padding:14px;max-width:420px;margin:12vh auto 0}
+.box h2{margin:0 0 10px;font-size:17px}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .tools>*{flex:1 1 160px}
-.warn{background:#f7d9d3;border-color:var(--red);color:var(--red)}
-#hqd{margin:0 0 10px;border:2px solid var(--ink);border-radius:10px;background:var(--card);padding:6px 10px}#hqd summary{font-weight:800;min-height:36px;display:flex;align-items:center;cursor:pointer}
-.hqgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 14px;padding-bottom:6px}
-@media (min-width:900px){body{font-size:17px}}
+.warn{background:var(--red);color:#fff}
+#ownerTools{border:1px dashed #6b3a30;background:transparent}#ownerTools h3{color:#ffb3a8!important}#ownerTools .tip{color:#d9a79e}
+#hqd{margin:0 0 10px;border:1px solid var(--pline);border-radius:14px;background:var(--panel);padding:8px 12px}
+#hqd summary{font-weight:800;min-height:36px;display:flex;align-items:center;cursor:pointer;color:var(--mute)}
+.hqgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;padding-bottom:6px}
+.hqgrid .hq-row{background:var(--card);color:var(--ink);border:0;border-radius:12px;padding:8px 10px;margin:0}
+#board>.hq-bar{background:var(--panel);border:1px solid var(--pline);border-radius:14px;padding:12px}#board>.hq-bar button{flex:1 1 auto}
 </style></head><body>
 <div id="top">
+  <h1>사랑우체국 본부</h1>
   <div id="apps"><a id="aDesk" class="on" href="./">본부 데스크</a><a id="aAdmin" href="../admin/">게임 진행</a><a id="aLog" href="#log">로그</a></div>
   <div id="sum" hidden><span>우표 남은 <b id="sStamp">-</b> / <span id="sStampAll"></span></span><span id="sDone"></span><span><i id="dot" aria-hidden="true"></i> <span id="sConn">연결됨</span></span><span id="q"></span></div>
 </div>
 <div id="off" hidden role="alert">연결 끊김: 다시 연결 중 · 누른 것은 저장해 두었다가 보냅니다</div>
 <main>
-<section id="login" class="box" hidden><h2>본부 데스크</h2><input id="pass" type="password" placeholder="본부 암호" autocomplete="current-password"><button id="go" style="width:100%;margin-top:10px;background:var(--navy);color:#fff;border-color:var(--navy)">열기</button><p id="lerr" style="color:var(--red);min-height:1.4em"></p></section>
+<section id="login" class="box" hidden><h2>본부 데스크</h2><input id="pass" type="password" placeholder="본부 암호" autocomplete="current-password"><button id="go" style="width:100%;margin-top:10px;background:var(--navy);color:#fff">열기</button><p id="lerr" style="color:#ffb3a8;min-height:1.4em"></p></section>
 <section id="board" hidden><div id="hqbar" class="hq-bar"></div><details id="hqd"><summary>🎯 우편 투입 코너 · 부서별 10분에 한 번</summary><div id="hqrows" class="hqgrid"></div></details><div class="secs" id="secs"></div><div class="tw"><table id="tbl"></table></div>
   <p class="tip" style="margin-top:8px">그룹 이름을 누르면 그 그룹의 규칙 버튼·우표·메모·로그가 열립니다. 칸을 길게 누르면 누가 언제 했는지 자세히 보입니다.</p></section>
 <section id="log" hidden><h2 style="margin:4px 0 8px">로그 <small style="font-size:14px;color:var(--soft)">최근 것이 위</small></h2><ul id="logl"></ul>
@@ -93,7 +108,7 @@ li.undone span{text-decoration:line-through;color:var(--soft)}
   <div id="ownerTools" class="box" style="max-width:none;margin:16px 0 0;border-color:var(--red)"><h3 style="margin:0 0 6px;color:var(--red)">리허설용 데스크 전체 초기화</h3>
     <p class="tip">데스크의 체크·숫자·메모·로그가 모두 지워집니다. 게임 진행(admin) 상태는 그대로입니다. 먼저 위의 JSON 내보내기로 저장해 두세요.</p>
     <input id="rpass" type="password" placeholder="본부 암호 다시 입력" autocomplete="off"><button id="rgo" class="warn" style="width:100%;margin-top:8px">데스크 전체 초기화</button></div>
-  <button id="logout" style="margin-top:16px">로그아웃</button></section>
+  <button id="logout" style="margin-top:16px;background:transparent;color:var(--mute);border:1px solid var(--pline)">로그아웃</button></section>
 </main>
 <div id="sheet" hidden><div id="sheetIn"></div></div>
 <div id="toast" hidden role="status"></div>
