@@ -130,8 +130,8 @@ h1 small{font-size:1.8vh;color:var(--brass);letter-spacing:.3em;display:block;ma
 <div class="pop" id="pop" hidden role="alert"><div class="box"><b>본부 공지</b><p id="popmsg"></p></div></div>
 <div class="final" id="final"><div style="font-size:12vh;line-height:1">💌</div><h2>모든 편지가 배달되었습니다</h2><p>배달 끝! 모든 부서는 앞쪽 편지 보드 앞으로 모이세요.</p><button id="outroBtn" type="button">▶ 국장님 메시지 보기</button></div>
 <div id="wait" hidden style="position:fixed;left:10px;bottom:5.5vh;opacity:.45;font-size:1.6vh">연결 대기 중</div>
-<div id="welcome" hidden role="img" aria-label="사랑우체국에 오신 것을 환영합니다"><button id="start" type="button" title="Shift+S">업무 시작 ▶</button></div>
-<div id="guide" hidden role="img" aria-label="게임 안내"><nav><button id="gPrev" type="button">◀</button><span id="gNum"></span><button id="gNext" type="button">▶</button><button id="gSkip" type="button">안내 건너뛰기</button></nav></div>
+<div id="welcome" hidden role="img" aria-label="사랑우체국에 오신 것을 환영합니다"><button id="start" type="button">게임 안내 ▶</button></div>
+<div id="guide" hidden role="img" aria-label="게임 안내"><nav><button id="gPrev" type="button">◀</button><span id="gNum"></span><button id="gNext" type="button">▶</button><button id="gSkip" type="button" title="Shift+S">안내 건너뛰고 시작</button></nav></div>
 <div id="drawer" hidden role="alert">서랍을 여세요!</div>
 <div id="vtools"><span id="vmsg"></span><span id="vpick" hidden><button id="pickIn" type="button">인트로 영상 선택</button><button id="pickOut" type="button">아웃트로 영상 선택</button></span>
 <button id="vre" type="button" hidden>영상 다시 불러오기</button><button id="vload" type="button">🎬 영상 준비</button><span id="vstat"></span>
@@ -257,7 +257,7 @@ vp.addEventListener('mousemove',ctl);
 const pause=()=>{if(vid.paused)vid.play().catch(()=>{});else vid.pause()};
 vid.addEventListener('play',()=>{$('vpause').textContent='⏸ 멈춤'});vid.addEventListener('pause',()=>{if(playing){$('vpause').textContent='▶ 재생';ctl()}});
 $('vagain').onclick=()=>{vid.currentTime=0;vid.play().catch(()=>{})};$('vpause').onclick=pause;
-// 시작 화면 → 업무 시작 (or Shift+S, or HQ's 인트로 영상 틀기) → intro → when it ends or is skipped, the game clock starts.
+// 시작 화면 → 게임 안내 → 업무 시작 (or Shift+S, or HQ's 인트로 영상 틀기) → intro → when it ends or is skipped, the game clock starts.
 // The clock (server startAt) is set once; pressing again only replays the intro. Only 전체 초기화 clears it.
 const started=()=>!!localStorage.getItem('trackStart');
 const welcome=()=>{const w=$('welcome');if(!started()){w.hidden=false;w.classList.remove('out');return}
@@ -268,24 +268,26 @@ function go(){
     fetch(window.LL_API+'/start',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({t})}).catch(()=>{});drawer()}
   welcome()}
 let noVid=0;
-function start(){if(playing)return;gEl.hidden=true;if(V.intro){play('intro',go);return}
+function start(){if(playing)return;if(V.intro){play('intro',go);return}
   if(Date.now()-noVid<6000){noVid=0;go();return} // no intro on this laptop: a second press within 6 s starts without it
   noVid=Date.now();say('인트로 영상이 없습니다 · 🎬 영상 준비, 또는 영상 없이 시작하려면 한 번 더 누르세요')}
-$('start').onclick=start;
+$('start').onclick=e=>{e.stopPropagation();gTo(0)};
 addEventListener('keydown',e=>{if(e.shiftKey&&e.code==='KeyS'&&!started()&&!playing&&!e.repeat){e.preventDefault();start()}});
 addEventListener('ll-reset',welcome);addEventListener('ll-start',welcome); // server state wins: a refresh mid-game goes straight to the board, no video
 welcome();
-// 게임 안내 slides (guide/1..11.jpg, from 사랑우체국 게임 안내.pdf) come before the welcome screen.
-// Click / → / Space / PageDown = next, ← / PageUp = back (works with a presentation clicker). After the last slide the welcome screen shows.
-const GN=11,gEl=$('guide');let gi=+sessionStorage.getItem('guideI')||0;
+// Order: welcome screen → 게임 안내 slides (guide/1..11.jpg, from 사랑우체국 게임 안내.pdf) → intro video → game clock starts.
+// gi = -1 welcome, 0..GN-1 slide. Click / → / Space / PageDown = next, ← / PageUp = back (works with a presentation clicker).
+// Next on the last slide (or 업무 시작 ▶) plays the intro; the video covers the slides, and they hide once the clock starts.
+const GN=11,gEl=$('guide');let gi=Math.min(GN-1,+(sessionStorage.getItem('guideI')??-1));
 for(let i=1;i<=GN;i++)new Image().src='guide/'+i+'.jpg';
-const guide=()=>{const on=!started()&&!playing&&gi<GN;gEl.hidden=!on;if(on){gEl.style.backgroundImage='url(guide/'+(gi+1)+'.jpg)';$('gNum').textContent=(gi+1)+' / '+GN}};
-const gTo=i=>{gi=Math.max(0,Math.min(GN,i));sessionStorage.setItem('guideI',gi);guide()};
+const guide=()=>{const on=!started()&&gi>=0;gEl.hidden=!on;if(on){gEl.style.backgroundImage='url(guide/'+(gi+1)+'.jpg)';$('gNum').textContent=(gi+1)+' / '+GN;$('gNext').textContent=gi===GN-1?'업무 시작 ▶':'▶'}};
+const gTo=i=>{if(i>=GN){gi=GN-1;start()}else gi=Math.max(-1,i);sessionStorage.setItem('guideI',gi);guide()};
 gEl.onclick=e=>{if(!e.target.closest('nav'))gTo(gi+1)};
-$('gNext').onclick=()=>gTo(gi+1);$('gPrev').onclick=()=>gTo(gi-1);$('gSkip').onclick=()=>gTo(GN);
-addEventListener('keydown',e=>{if(gEl.hidden||e.shiftKey||e.ctrlKey||e.metaKey||e.altKey)return;
+$('welcome').addEventListener('click',()=>{if(!started())gTo(0)});
+$('gNext').onclick=()=>gTo(gi+1);$('gPrev').onclick=()=>gTo(gi-1);$('gSkip').onclick=start;
+addEventListener('keydown',e=>{if(started()||playing||e.shiftKey||e.ctrlKey||e.metaKey||e.altKey)return;
   if(['ArrowRight',' ','PageDown','Enter'].includes(e.key)){e.preventDefault();gTo(gi+1)}else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();gTo(gi-1)}});
-addEventListener('ll-reset',()=>gTo(0));addEventListener('ll-start',guide);
+addEventListener('ll-reset',()=>gTo(-1));addEventListener('ll-start',guide);
 guide();
 $('outroBtn').onclick=()=>play('outro',null);
 // from the admin page (via the server). Sound needs one earlier click on this page, e.g. 🎬 영상 준비
